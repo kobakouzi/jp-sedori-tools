@@ -10,33 +10,49 @@
 <script src="../common/nav.js" data-current="profit-calculator"></script>
 <main>
   <h1>Amazon利益計算(ポイント還元対応)</h1>
-  <p class="lead">仕入れ値・ポイント還元・Amazon手数料を入れると、1個あたりの利益・利益率・ROIと、目標利益率から逆算した仕入れ上限がわかります。</p>
+  <p class="lead">仕入れ値・ポイント還元・Amazon手数料を入れると、1個あたりの利益・利益率・ROIと、目標利益率から逆算した仕入れ上限がわかります。手数料はAmazon公式の料金表(<span id="feeChecked"></span>時点)で計算します。</p>
 
   <div class="card">
     <h2 style="margin-top:0">売る側(Amazon)</h2>
     <div class="grid">
-      <div><label for="price">販売価格(税込・円)</label><input id="price" type="number" min="0" value="19800"></div>
-      <div>
-        <label for="category">カテゴリー(販売手数料率の目安)</label>
-        <select id="category"></select>
-      </div>
-      <div><label for="rate">販売手数料率(%)</label><input id="rate" type="number" step="0.1" min="0" value="8"></div>
+      <div><label for="price">販売価格(税込・配送料込みの売上合計・円)</label><input id="price" type="number" min="0" value="19800"></div>
+      <div><label for="category">カテゴリー</label><select id="category"></select></div>
       <div>
         <label for="method">出荷方法</label>
         <select id="method"><option value="fba">FBA</option><option value="fbm">自己発送(FBM)</option></select>
       </div>
+      <div>
+        <label for="rateOverride">販売手数料率を手入力(%・税抜)</label>
+        <input id="rateOverride" type="number" step="0.1" min="0" placeholder="空欄ならカテゴリーの料率">
+      </div>
     </div>
-    <div class="grid" id="fbaBox" style="margin-top:12px">
-      <div><label for="fbaFee">FBA配送代行手数料(円/個)</label><input id="fbaFee" type="number" min="0" value="514"></div>
-      <div><label for="storage">在庫保管手数料(円/個・月)</label><input id="storage" type="number" min="0" value="20"></div>
-      <div><label for="months">想定保管月数</label><input id="months" type="number" min="0" step="0.5" value="1"></div>
-      <div><label for="inbound">FBA納品送料(円/個)</label><input id="inbound" type="number" min="0" value="80"></div>
+    <p class="muted" id="rateInfo" style="margin:8px 0 0"></p>
+
+    <div id="fbaBox" style="margin-top:12px">
+      <div class="grid">
+        <div style="grid-column: span 2">
+          <label for="fbaSize">FBAのサイズ区分(寸法=縦+横+高さの合計)</label>
+          <select id="fbaSize"></select>
+        </div>
+        <div><label for="fbaManual">FBA配送代行手数料を手入力(円)</label><input id="fbaManual" type="number" min="0" placeholder="空欄なら区分の料金"></div>
+        <div><label for="inbound">FBA納品送料(円/個)</label><input id="inbound" type="number" min="0" value="80"></div>
+      </div>
+      <div class="grid" style="margin-top:12px">
+        <div><label for="dimL">梱包後の縦(cm)</label><input id="dimL" type="number" min="0" step="0.1" placeholder="保管料の計算用"></div>
+        <div><label for="dimW">横(cm)</label><input id="dimW" type="number" min="0" step="0.1"></div>
+        <div><label for="dimH">高さ(cm)</label><input id="dimH" type="number" min="0" step="0.1"></div>
+        <div><label for="months">想定保管月数</label><input id="months" type="number" min="0" step="0.5" value="1"></div>
+        <div>
+          <label for="season">保管する時期</label>
+          <select id="season"><option value="off">1月〜9月</option><option value="peak">10月〜12月</option></select>
+        </div>
+      </div>
     </div>
     <div class="grid" id="fbmBox" style="margin-top:12px; display:none">
       <div><label for="ship">送料(円/個)</label><input id="ship" type="number" min="0" value="750"></div>
       <div><label for="pack">梱包資材(円/個)</label><input id="pack" type="number" min="0" value="50"></div>
     </div>
-    <p class="note">FBA配送代行手数料はサイズと重量で決まります。正確な金額はセラーセントラルの「FBA料金シミュレーター」か、出品中商品の手数料プレビューで確認して入力してください。</p>
+    <p class="note">販売手数料は税抜の料率に消費税10%を加えて計算します。FBA配送代行手数料と在庫保管手数料は税込です。大型・特大型の判定や重量の扱いが不安な商品は、セラーセントラルの「FBA料金シミュレーター」の金額を手入力してください。</p>
   </div>
 
   <div class="card">
@@ -56,7 +72,7 @@
       <div class="stat"><div class="k">利益(1個)</div><div class="big" id="outProfit">-</div></div>
       <div class="stat"><div class="k">利益率(販売価格比)</div><div class="big" id="outMargin">-</div></div>
       <div class="stat"><div class="k">ROI(実質仕入れ比)</div><div class="big" id="outRoi">-</div></div>
-      <div class="stat"><div class="k">入金額(手数料差引後)</div><div class="big" id="outPayout">-</div></div>
+      <div class="stat"><div class="k">入金額(Amazon手数料差引後)</div><div class="big" id="outPayout">-</div></div>
     </div>
     <div class="table-wrap" style="margin-top:14px">
       <table><tbody id="breakdown"></tbody></table>
@@ -74,42 +90,38 @@
   </div>
 </main>
 
+<script src="../common/fees.js"></script>
 <script>
 (function () {
   'use strict';
-  // Referral fee rates for Amazon.co.jp (reference values; Amazon changes them, verify in Seller Central).
-  var CATEGORIES = [
-    ['家電・カメラ・PC・周辺機器', 8],
-    ['大型家電', 8],
-    ['ドラッグストア・ビューティー', 10],
-    ['ホーム&キッチン・DIY', 15],
-    ['おもちゃ・ホビー', 10],
-    ['TVゲーム', 15],
-    ['スポーツ&アウトドア', 10],
-    ['本・CD・DVD', 15],
-    ['時計', 15],
-    ['Amazonデバイス用アクセサリ', 45],
-    ['その他(手入力)', null]
-  ];
+  var Fees = window.SedoriFees;
   var $ = function (id) { return document.getElementById(id); };
   var yen = function (n) { return (Math.round(n) < 0 ? '-' : '') + '¥' + Math.abs(Math.round(n)).toLocaleString('ja-JP'); };
   var pct = function (n) { return isFinite(n) ? n.toFixed(1) + '%' : '-'; };
   var num = function (id) { var v = Number($(id).value); return isFinite(v) ? v : 0; };
+  var filled = function (id) { return $(id).value.trim() !== ''; };
 
-  CATEGORIES.forEach(function (c, i) {
+  $('feeChecked').textContent = Fees.CHECKED.replace('-', '年') + '月';
+  Fees.CATEGORIES.forEach(function (c) {
     var o = document.createElement('option');
-    o.value = i;
-    o.textContent = c[1] == null ? c[0] : c[0] + '(' + c[1] + '%)';
+    o.value = c.id; o.textContent = c.name;
     $('category').appendChild(o);
   });
+  Fees.FBA_SIZES.forEach(function (s) {
+    var o = document.createElement('option');
+    o.value = s.id; o.textContent = s.name + '(' + s.fee[0] + '円 / 1,000円以下' + s.fee[1] + '円)';
+    $('fbaSize').appendChild(o);
+  });
+  $('fbaSize').value = 'std60';
 
-  var FIELDS = ['price', 'category', 'rate', 'method', 'fbaFee', 'storage', 'months', 'inbound', 'ship', 'pack',
-    'cost', 'pointRate', 'pointYen', 'other', 'target', 'targetYen'];
-  var KEY = 'sedori-profit-calculator-v1';
+  var FIELDS = ['price', 'category', 'method', 'rateOverride', 'fbaSize', 'fbaManual', 'inbound', 'dimL', 'dimW', 'dimH',
+    'months', 'season', 'ship', 'pack', 'cost', 'pointRate', 'pointYen', 'other', 'target', 'targetYen'];
+  var KEY = 'sedori-profit-calculator-v2';
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved) FIELDS.forEach(function (f) { if (saved[f] != null) $(f).value = saved[f]; });
   } catch (e) { /* storage unavailable */ }
+  if (!$('category').value) $('category').value = 'electronics';
 
   function save() {
     try {
@@ -119,22 +131,29 @@
     } catch (e) { /* ignore */ }
   }
 
-  function referralFee(price, rate) {
-    // Low-price rule: items under 750 yen are 5% in most categories. Minimum fee 30 yen.
-    var r = price < 750 && rate > 5 ? 5 : rate;
-    return Math.max(30, Math.round(price * r / 100));
+  function referral(price) {
+    if (filled('rateOverride')) {
+      var base = price > 0 ? Math.max(30, Math.round(price * num('rateOverride') / 100)) : 0;
+      var tax = Math.round(base * Fees.TAX);
+      return { base: base, tax: tax, total: base + tax, rateLabel: num('rateOverride') + '%(手入力・最低30円)' };
+    }
+    return Fees.referralFee($('category').value, price);
   }
 
-  function fees(price) {
-    var rate = num('rate');
-    var ref = price > 0 ? referralFee(price, rate) : 0;
-    var ship;
-    if ($('method').value === 'fba') {
-      ship = num('fbaFee') + num('storage') * num('months') + num('inbound');
+  // Amazon-side costs for a given sale price (everything except purchase cost).
+  function amazonCosts(price) {
+    var ref = referral(price);
+    var fba = $('method').value === 'fba';
+    var r = { ref: ref, fulfil: 0, storage: 0, inbound: 0, ship: 0, pack: 0 };
+    if (fba) {
+      r.fulfil = filled('fbaManual') ? num('fbaManual') : Fees.fbaFee($('fbaSize').value, price);
+      r.storage = Fees.storageFee($('category').value, $('fbaSize').value, num('dimL'), num('dimW'), num('dimH'), $('season').value === 'peak') * num('months');
+      r.inbound = num('inbound');
     } else {
-      ship = num('ship') + num('pack');
+      r.ship = num('ship'); r.pack = num('pack');
     }
-    return { ref: ref, ship: ship };
+    r.total = ref.total + r.fulfil + r.storage + r.inbound + r.ship + r.pack;
+    return r;
   }
 
   function calc() {
@@ -147,10 +166,11 @@
     var points = cost * num('pointRate') / 100 + num('pointYen');
     var realCost = cost - points;
     var other = num('other');
-    var f = fees(price);
-    var payout = price - f.ref - (fba ? num('fbaFee') + num('storage') * num('months') : 0);
-    var profit = price - f.ref - f.ship - realCost - other;
+    var a = amazonCosts(price);
+    var payout = price - a.ref.total - a.fulfil - a.storage;
+    var profit = price - a.total - realCost - other;
 
+    $('rateInfo').textContent = '適用される販売手数料率:' + a.ref.rateLabel + '(税抜)';
     $('outProfit').textContent = yen(profit);
     $('outProfit').className = 'big ' + (profit >= 0 ? 'good' : 'bad');
     $('outMargin').textContent = price > 0 ? pct(profit / price * 100) : '-';
@@ -159,15 +179,16 @@
 
     var rows = [
       ['販売価格', price],
-      ['販売手数料' + (price < 750 && num('rate') > 5 ? '(750円未満のため5%で計算)' : ''), -f.ref]
+      ['販売手数料(税抜 ' + a.ref.rateLabel + ')', -a.ref.base],
+      ['販売手数料の消費税(10%)', -a.ref.tax]
     ];
     if (fba) {
-      rows.push(['FBA配送代行手数料', -num('fbaFee')]);
-      rows.push(['在庫保管手数料(' + num('months') + 'か月)', -num('storage') * num('months')]);
-      rows.push(['FBA納品送料', -num('inbound')]);
+      rows.push(['FBA配送代行手数料' + (filled('fbaManual') ? '(手入力)' : '(' + (price > 1000 ? '1,000円超' : '1,000円以下') + ')'), -a.fulfil]);
+      rows.push(['在庫保管手数料(' + num('months') + 'か月' + (a.storage ? '' : '・寸法未入力') + ')', -a.storage]);
+      rows.push(['FBA納品送料', -a.inbound]);
     } else {
-      rows.push(['送料', -num('ship')]);
-      rows.push(['梱包資材', -num('pack')]);
+      rows.push(['送料', -a.ship]);
+      rows.push(['梱包資材', -a.pack]);
     }
     rows.push(['仕入れ価格', -cost]);
     rows.push(['ポイント・クーポン', points]);
@@ -179,10 +200,10 @@
         (strong ? '<b>' + yen(r[1]) + '</b>' : yen(r[1])) + '</td></tr>';
     }).join('');
 
-    // Max purchase price for target
+    // Max purchase price for target (fees depend only on sale price).
     var targetYen = num('targetYen');
     var target = targetYen > 0 ? targetYen : price * num('target') / 100;
-    var maxReal = price - f.ref - f.ship - other - target;
+    var maxReal = price - a.total - other - target;
     var keep = 1 - num('pointRate') / 100;
     var maxCost = keep > 0 ? (maxReal + num('pointYen')) / keep : NaN;
     $('maxCost').innerHTML = isFinite(maxCost) && maxCost > 0
@@ -191,13 +212,10 @@
     save();
   }
 
-  $('category').addEventListener('change', function () {
-    var c = CATEGORIES[$('category').value];
-    if (c && c[1] != null) $('rate').value = c[1];
-    calc();
+  FIELDS.forEach(function (f) {
+    $(f).addEventListener('input', calc);
+    $(f).addEventListener('change', calc);
   });
-  FIELDS.forEach(function (f) { if (f !== 'category') $(f).addEventListener('input', calc); });
-  $('method').addEventListener('change', calc);
   calc();
 })();
 </script>

@@ -7,7 +7,7 @@
   "content_scripts": [
     {
       "matches": ["https://www.amazon.co.jp/*"],
-      "js": ["content.js"],
+      "js": ["fees.js", "content.js"],
       "run_at": "document_idle"
     }
   ],

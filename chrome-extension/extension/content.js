@@ -5,7 +5,8 @@
 (function () {
   'use strict';
 
-  var DEFAULTS = { rate: 8, fbaFee: 514, pointRate: 10, collapsed: false };
+  var DEFAULTS = { category: 'electronics', fbaSize: 'std60', pointRate: 10, collapsed: false };
+  var Fees = window.SedoriFees;
 
   function getAsin() {
     var m = location.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?]|$)/i);
@@ -47,10 +48,6 @@
 
   function yen(n) { return (Math.round(n) < 0 ? '-' : '') + '¥' + Math.abs(Math.round(n)).toLocaleString('ja-JP'); }
 
-  function referralFee(price, rate) {
-    var r = price < 750 && rate > 5 ? 5 : rate;
-    return Math.max(30, Math.round(price * r / 100));
-  }
 
   function build(settings) {
     var asin = getAsin();
@@ -73,7 +70,7 @@
       'a{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:6px;background:#f2f4f7;color:#1d2430;text-decoration:none;font-size:12px}' +
       'a:hover{background:#e8efff;color:#2563eb}' +
       'label{display:block;font-size:11px;color:#667085;margin-top:6px}' +
-      'input{width:100%;box-sizing:border-box;font:inherit;padding:4px 6px;border:1px solid #d0d5dd;border-radius:6px}' +
+      'input,select{width:100%;box-sizing:border-box;font:inherit;padding:4px 6px;border:1px solid #d0d5dd;border-radius:6px}' +
       '.g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}' +
       '.r{margin-top:8px;padding:8px;border-radius:6px;background:#f9fafb;font-variant-numeric:tabular-nums}' +
       '.big{font-size:18px;font-weight:700}.good{color:#15803d}.bad{color:#b42318}.m{color:#667085;font-size:11px}' +
@@ -88,8 +85,8 @@
       '<div><label>販売価格</label><input id="price" type="number"></div>' +
       '<div><label>仕入れ価格</label><input id="cost" type="number" placeholder="0"></div>' +
       '<div><label>ポイント還元%</label><input id="pr" type="number"></div>' +
-      '<div><label>販売手数料%</label><input id="rate" type="number"></div>' +
-      '<div><label>FBA手数料(円)</label><input id="fba" type="number"></div>' +
+      '<div style="grid-column:span 2"><label>カテゴリー</label><select id="cat"></select></div>' +
+      '<div style="grid-column:span 2"><label>FBAサイズ区分</label><select id="size"></select></div>' +
       '</div>' +
       '<div class="r"><div class="m">利益(1個)</div><div class="big" id="profit">-</div><div class="m" id="detail"></div></div>' +
       '</div></div>';
@@ -99,8 +96,10 @@
     $('q').value = shortQuery(title);
     $('price').value = price || '';
     $('pr').value = settings.pointRate;
-    $('rate').value = settings.rate;
-    $('fba').value = settings.fbaFee;
+    Fees.CATEGORIES.forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.textContent = c.name; $('cat').appendChild(o); });
+    Fees.FBA_SIZES.forEach(function (z) { var o = document.createElement('option'); o.value = z.id; o.textContent = z.name; $('size').appendChild(o); });
+    $('cat').value = settings.category;
+    $('size').value = settings.fbaSize;
     if (settings.collapsed) { $('body').classList.add('hide'); $('tg').textContent = '+'; }
 
     function renderLinks() {
@@ -123,15 +122,14 @@
     function calc() {
       var p = Number($('price').value) || 0;
       var c = Number($('cost').value) || 0;
-      var rate = Number($('rate').value) || 0;
-      var fba = Number($('fba').value) || 0;
+      var fba = Fees.fbaFee($('size').value, p);
       var pts = c * (Number($('pr').value) || 0) / 100;
       if (!p || !c) { $('profit').textContent = '-'; $('profit').className = 'big'; $('detail').textContent = '仕入れ価格を入れると計算します'; return; }
-      var ref = referralFee(p, rate);
-      var profit = p - ref - fba - (c - pts);
+      var ref = Fees.referralFee($('cat').value, p);
+      var profit = p - ref.total - fba - (c - pts);
       $('profit').textContent = yen(profit);
       $('profit').className = 'big ' + (profit >= 0 ? 'good' : 'bad');
-      $('detail').textContent = '手数料 ' + yen(ref) + ' / FBA ' + yen(fba) + ' / ポイント ' + yen(pts) + ' / 利益率 ' + (profit / p * 100).toFixed(1) + '%';
+      $('detail').textContent = '手数料 ' + yen(ref.total) + '(' + ref.rateLabel + '+税)' + ' / FBA ' + yen(fba) + ' / ポイント ' + yen(pts) + ' / 利益率 ' + (profit / p * 100).toFixed(1) + '%';
     }
 
     root.querySelector('.h').addEventListener('click', function () {
@@ -143,7 +141,8 @@
       navigator.clipboard.writeText(asin).then(function () { $('copy').textContent = 'OK'; setTimeout(function () { $('copy').textContent = 'コピー'; }, 1200); });
     });
     $('q').addEventListener('input', renderLinks);
-    ['price', 'cost', 'pr', 'rate', 'fba'].forEach(function (id) { $(id).addEventListener('input', calc); });
+    ['price', 'cost', 'pr'].forEach(function (id) { $(id).addEventListener('input', calc); });
+    ['cat', 'size'].forEach(function (id) { $(id).addEventListener('change', calc); });
 
     renderLinks();
     calc();

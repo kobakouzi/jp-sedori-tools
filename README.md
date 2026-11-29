@@ -37,7 +37,7 @@ GitHub Pages で公開しているページを開いてください。
 
 ```
 index.html              トップページ
-common/                 共通のCSS・CSV処理・ナビゲーション
+common/                 共通のCSS・CSV処理・ナビゲーション・手数料表(fees.js)
 vendor/                 encoding-japanese (Shift_JIS変換, MIT)
 profit-calculator/      利益計算
 payment-report/         セラセンCSV集計
@@ -65,7 +65,7 @@ npm test
 
 ## 注意
 
-- 販売手数料率・FBA手数料などは目安です。Amazonは手数料を改定するため、最新の金額はセラーセントラルで確認してください。
+- 手数料は [Amazon出品サービスの料金ページ](https://sell.amazon.co.jp/pricing)(2026年11月時点)の料金表をもとに `common/fees.js` にまとめています。販売手数料は税抜の料率に消費税10%を加えて計算し、FBA配送代行手数料・在庫保管手数料は税込の金額です。Amazonは手数料を改定するため、変更があったら `common/fees.js` を更新し、`./scripts/build-extension-zip.sh` で拡張にも反映してください。
 - 文面ジェネレーターとガイドは、実際に補填が通った経験をもとにした実務メモです。結果を保証するものではありません。
 - Amazon および Amazon.co.jp は Amazon.com, Inc. またはその関連会社の商標です。このプロジェクトはAmazonとは関係ありません。
 

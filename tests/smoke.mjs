@@ -41,18 +41,41 @@ async function open(p) {
   check('top: no errors', errors.length === 0, errors.join(' | '));
 }
 
+// 2a. Fee table matches the worked examples on https://sell.amazon.co.jp/pricing (fees before tax)
+{
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(readFileSync(path.join(root, 'common/fees.js'), 'utf8'), ctx);
+  const F = ctx.globalThis.SedoriFees;
+  check('fees: coffee 1,090円 food -> 92', F.referralFee('food', 1090).base === 92);
+  check('fees: T-shirt 1,650円 apparel -> 139', F.referralFee('apparel', 1650).base === 139);
+  check('fees: lotion 990円 beauty -> 83', F.referralFee('beauty', 990).base === 83);
+  check('fees: phone case 666円 electronics -> 33', F.referralFee('electronics', 666).base === 33);
+  check('fees: 750円 is still 5%', F.referralFee('electronics', 750).base === 38);
+  check('fees: tax added on top', F.referralFee('electronics', 10000).total === 924);
+  check('fees: apparel split above 3,000円', F.referralFee('apparel', 5000).base === Math.round(3000 * 0.124 + 2000 * 0.084));
+  check('fees: media has no minimum', F.referralFee('media', 100).base === 15);
+  check('fees: minimum 30円', F.referralFee('toys', 300).base === 30);
+  check('fees: FBA T-shirt example 252円', F.fbaFee('std1', 1000) === 252);
+  check('fees: storage 6,000cm3 off-peak', Math.abs(F.storageFee('electronics', 'std60', 30, 20, 10, false) - 34.056) < 1e-9);
+  const ext = readFileSync(path.join(root, 'chrome-extension/extension/fees.js'), 'utf8');
+  check('fees: extension copy is in sync', ext === readFileSync(path.join(root, 'common/fees.js'), 'utf8'));
+}
+
 // 2. Profit calculator
 {
   const { page, errors } = await open('profit-calculator/index.html');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  // 19800 - 1584 (8%) - 614 (514+20+80) - (15000 - 1500) = 4102
-  check('profit: default profit 4,102', (await page.textContent('#outProfit')) === '¥4,102', await page.textContent('#outProfit'));
+  // 19800 - (1663 + 166 tax) - 430 (std60) - 80 inbound - (15000 - 1500) = 3961
+  check('profit: default profit 3,961', (await page.textContent('#outProfit')) === '¥3,961', await page.textContent('#outProfit'));
+  await page.fill('#dimL', '30'); await page.fill('#dimW', '20'); await page.fill('#dimH', '10');
+  // storage 34.056 -> 3961 - 34.056 = 3926.9 -> 3927
+  check('profit: storage from dimensions', (await page.textContent('#outProfit')) === '¥3,927', await page.textContent('#outProfit'));
   await page.fill('#price', '700');
   await page.fill('#cost', '300');
-  await page.fill('#fbaFee', '0'); await page.fill('#storage', '0'); await page.fill('#inbound', '0');
-  // under 750 yen -> 5% = 35 ; 700 - 35 - (300 - 30) = 395
-  check('profit: under-750 rule', (await page.textContent('#outProfit')) === '¥395', await page.textContent('#outProfit'));
+  await page.fill('#fbaManual', '0'); await page.fill('#inbound', '0'); await page.fill('#dimL', '');
+  // 700 * 5% = 35 + tax 4 = 39 ; 700 - 39 - (300 - 30) = 391
+  check('profit: under-750 rule', (await page.textContent('#outProfit')) === '¥391', await page.textContent('#outProfit'));
   await page.selectOption('#method', 'fbm');
   check('profit: FBM box shown', await page.isVisible('#fbmBox'));
   check('profit: no errors', errors.length === 0, errors.join(' | '));
@@ -157,6 +180,7 @@ for (const p of ['fba-reimbursement/index.html', 'chrome-extension/index.html'])
     const store = {};
     window.chrome = { storage: { sync: { get: (d, cb) => cb(Object.assign({}, d, store)), set: (o) => Object.assign(store, o) } } };
   });
+  await page.addScriptTag({ content: readFileSync(path.join(root, 'chrome-extension/extension/fees.js'), 'utf8') });
   await page.addScriptTag({ content: readFileSync(path.join(root, 'chrome-extension/extension/content.js'), 'utf8') });
   await page.waitForFunction(() => document.getElementById('sedori-asin-panel-host'));
   const info = await page.evaluate(() => {
@@ -168,8 +192,8 @@ for (const p of ['fba-reimbursement/index.html', 'chrome-extension/index.html'])
   check('ext: ASIN read', info.asin === 'B0TESTASIN', info.asin);
   check('ext: model number query', info.q === 'WH-CH720N', info.q);
   check('ext: price read', info.price === '12800', info.price);
-  // 12800 - 1024 - 514 - (9000 - 900) = 3162
-  check('ext: profit', info.profit === '¥3,162', info.profit);
+  // 12800 - (1075 + 108 tax) - 430 (std60) - (9000 - 900) = 3087
+  check('ext: profit', info.profit === '¥3,087', info.profit);
   check('ext: keepa link', info.links[0] === 'https://keepa.com/#!product/5-B0TESTASIN');
   check('ext: no errors', errors.length === 0, errors.join(' | '));
 }
