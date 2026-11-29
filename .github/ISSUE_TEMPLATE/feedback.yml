@@ -1,0 +1,43 @@
+name: 意見・使いにくいところ
+description: 使ってみて困ったこと、こうだと助かること、計算が合わないところを教えてください
+title: "[意見] "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        使ってくださってありがとうございます。わかる範囲で大丈夫です。
+        **注文番号・購入者名・住所などの個人情報や、CSVの中身はここに貼らないでください。**(ここに書いた内容は誰でも見られます)
+  - type: dropdown
+    id: tool
+    attributes:
+      label: どのツールですか?
+      options:
+        - 利益計算
+        - 原価CSV一括作成
+        - FBA返品の補填を受けるこつ
+        - 返品・補填の文面ジェネレーター
+        - Chrome拡張「せどりASINパネル」
+        - セラセンCSV集計(jp-spapi-finance)
+        - 全体・その他
+    validations:
+      required: true
+  - type: textarea
+    id: doing
+    attributes:
+      label: 何をしようとしましたか?
+      placeholder: 例)ヤフショで仕入れた商品の利益を計算しようとした
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困ったこと・こうだと助かること
+      placeholder: 例)ポイントをPayPayポイントと期間限定ポイントで分けて入れたい
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 使った環境(わかれば)
+      placeholder: 例)Mac・Chrome / iPhone・Safari

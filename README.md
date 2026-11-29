@@ -17,6 +17,10 @@ Amazon.co.jp で物販(せどり)をしている個人セラー向けの、無�
 | [返品・補填の文面ジェネレーター](return-reply/) | Amazonへの補填申請・追加質問、購入者への返品案内・検品結果などの下書き(7種)。返金額も自動計算 |
 | [Chrome拡張「せどりASINパネル」](chrome-extension/) | 商品ページにASINコピー、Keepa・Yahoo!・楽天検索リンク、簡易利益計算のパネルを表示 |
 
+## 意見・要望
+
+使ってみて困ったこと、こうだと助かることは [Issues の「意見・使いにくいところ」フォーム](https://github.com/kobakouzi/jp-sedori-tools/issues/new?template=feedback.yml) から送ってください(GitHubのアカウントが必要です)。各ページの下にもリンクがあります。注文番号や購入者名、CSVの中身は貼らないでください。
+
 ## 使い方
 
 ### Webで使う

@@ -24,7 +24,9 @@
 
   var footer = document.createElement('footer');
   footer.className = 'site';
-  footer.innerHTML = '入力したデータやファイルはお使いのブラウザの中だけで処理され、外部には送信されません。' +
+  footer.innerHTML = '<p style="margin:0 0 8px"><a class="btn sub" href="https://github.com/kobakouzi/jp-sedori-tools/issues/new?template=feedback.yml" target="_blank" rel="noopener">意見を送る(使いにくいところ・要望)</a> ' +
+    '<span style="margin-left:8px">GitHubのアカウントが必要です。<a href="https://github.com/kobakouzi/jp-sedori-tools" target="_blank" rel="noopener">GitHubで見る</a></span></p>' +
+    '入力したデータやファイルはお使いのブラウザの中だけで処理され、外部には送信されません。' +
     '手数料率などは目安です。最新の金額はセラーセントラルで確認してください。MIT License。';
   document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(footer); });
 })();

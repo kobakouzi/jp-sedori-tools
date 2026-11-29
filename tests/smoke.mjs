@@ -38,6 +38,8 @@ async function open(p) {
   const { page, errors } = await open('index.html');
   check('top: 6 tool cards', (await page.locator('.tool-list a.card').count()) === 6);
   check('top: nav rendered', (await page.locator('header.site nav a').count()) === 6);
+  const fb = await page.getAttribute('footer.site a.btn', 'href');
+  check('top: feedback link in footer', fb === 'https://github.com/kobakouzi/jp-sedori-tools/issues/new?template=feedback.yml', fb);
   check('top: no errors', errors.length === 0, errors.join(' | '));
 }
 
