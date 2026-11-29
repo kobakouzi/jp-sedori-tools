@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "せどりASINパネル",
+  "version": "0.1.0",
+  "description": "Amazon.co.jpの商品ページに、ASINのコピー、Keepa・Yahoo!ショッピング・楽天への検索リンク、簡易利益計算を表示します。",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.amazon.co.jp/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html"
+}

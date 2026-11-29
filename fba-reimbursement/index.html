@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FBA返品の補填を受けるこつ | せどりブラウザツール</title>
+<link rel="stylesheet" href="../common/style.css">
+<style>
+  .check li { list-style: none; margin: 4px 0; }
+  .check input { margin-right: 6px; }
+  ol.steps > li { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<script src="../common/nav.js" data-current="fba-reimbursement"></script>
+<main>
+  <h1>FBA返品の補填を受けるこつ</h1>
+  <p class="lead">FBAで返品された商品が「不具合ありと申告されたのに実際は問題なし」「納品時と違う状態で戻ってきた」「そもそも戻ってこない」といったとき、Amazonに補填を申請するための実務メモです。Amazon物販を続けている個人セラーが実際に通した経験をもとにまとめています。</p>
+  <p class="note">Amazonのポリシーや申請期限は変わります。最終的な判断は、セラーセントラルのヘルプ「FBA在庫の補填ポリシー」と、ケースでの担当者の回答に従ってください。</p>
+
+  <h2>まず押さえる3つのこと</h2>
+  <div class="grid">
+    <div class="card">
+      <h3 style="margin-top:0">1. 原価を正しく出せるようにする</h3>
+      <p>補填額の算定では、仕入れ原価の提出を求められることがあります。Amazonの見込みとかけ離れていると却下されやすく、再申請できる回数にも限りがあります。<b>商品ごとの仕入れ値と、請求書・領収書をすぐ出せる状態に</b>しておくのが一番の近道です。</p>
+      <a class="btn sub" href="../cost-csv/">原価CSV一括作成へ</a>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">2. 「申告」と「現物」の食い違いを示す</h3>
+      <p>補填の調査対象になりやすいのは、<b>購入者の返品理由と、返ってきた商品の実際の状態が食い違う</b>ケースです(例:「動かない」と申告されたが、検品すると正常に動く)。この食い違いを具体的な事実で示します。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">3. 期限内に、書面で</h3>
+      <p>手動の申請には期限があり、近年は短くなる傾向です。返品の通知が来たら早めに状態を確認し、やり取りは電話よりもケース(チャット・メール)で残します。担当者ごとに回答がぶれることがあるため、記録が後で効きます。</p>
+    </div>
+  </div>
+
+  <h2>補填を狙えるケース</h2>
+  <div class="card table-wrap">
+    <table>
+      <thead><tr><th>ケース</th><th>主張の軸</th><th>あると強い証拠</th></tr></thead>
+      <tbody>
+        <tr><td>不具合申告なのに不具合がない</td><td>申告内容と実際のコンディションの相違</td><td>動作確認の動画・写真、メーカーサポートへの問い合わせ記録</td></tr>
+        <tr><td>返品理由の検証・使用行為をした形跡がない</td><td>申告された作業自体が行われていない</td><td>LPNラベルが写った開梱前・開梱後の写真</td></tr>
+        <tr><td>外箱の破れ・テープ跡など、納品時になかった損傷</td><td>配送中または倉庫内での損傷の可能性</td><td>納品時の状態がわかる記録(シュリンク付き新品で納品した等)、返送品の写真</td></tr>
+        <tr><td>返金されたのに商品が戻ってこない</td><td>返品未着</td><td>返金日と返品レポートの照合結果</td></tr>
+        <tr><td>付属品が欠けて戻ってきた</td><td>返品時の欠品</td><td>付属品一覧(説明書の該当ページ)と現物の写真</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>申請の流れ</h2>
+  <ol class="steps">
+    <li><b>返品理由を確認する。</b>セラーセントラルの「FBA返品レポート」で、注文番号・返品理由・購入者のコメント・LPNを控えます。</li>
+    <li><b>返送してもらう。</b>販売不可在庫になった返品は、所有権の放棄ではなく<b>返送</b>を選ぶのがおすすめです。商品が手元に戻って検品でき、補填が通ればその分も受け取れます。</li>
+    <li><b>LPNラベルが写る状態で撮影する。</b>開梱前の外装、開梱後の中身、付属品、動作確認の様子。どの返品の写真かが一目でわかるのが大事です。</li>
+    <li><b>申告との矛盾を一つずつ書き出す。</b>「〜と申告されているが、実際には〜」の形で、事実だけを並べます。</li>
+    <li><b>ケースを作成する。</b>下の「伝え方のポイント」と、<a href="../return-reply/">返品・補填の文面ツール</a>のテンプレートを使って送ります。</li>
+    <li><b>追加資料を求められたら出す。</b>原価の証憑(請求書・領収書)、第三者による客観的な資料(メーカーサポートの回答記録など)を求められることがあります。</li>
+  </ol>
+
+  <h2>伝え方のポイント</h2>
+  <div class="card">
+    <ul>
+      <li><b>「未開封だった」とは書かない。</b>状態が良いことを強調すると「再販できるので損害がない」と受け取られ、かえって弱くなります。代わりに「申告された検証・使用が実際には行われていない」という角度で矛盾を示します。</li>
+      <li><b>過去の案内を根拠として引用する。</b>以前のケースで「返品理由と商品状態に相違がある場合は補填の調査対象になる」と案内を受けていれば、そのケースIDを書いて同じ基準での調査を依頼します。</li>
+      <li><b>回答の矛盾は、質問を番号付きで並べて確認する。</b>「損傷の事実」「Amazon責ではないとした根拠」「損傷の原因」「返金区分の妥当性」のように分けると、一般論の繰り返しで終わりにくくなります。</li>
+      <li><b>第三者の資料を用意する。</b>メーカーのサポート窓口(チャットの自動応答を含む)に症状を問い合わせた記録のキャプチャが、客観資料として受理された例があります。</li>
+      <li><b>原価の証憑は、仕入れ先の正式な請求書・領収書で。</b>ネットショップの購入履歴から発行できる請求書・領収書で、金額が認められた例があります。</li>
+      <li><b>感情的な表現や謝罪は入れない。</b>事実・根拠・依頼事項だけを短く書きます。</li>
+    </ul>
+  </div>
+
+  <h2>申請前チェックリスト</h2>
+  <div class="card">
+    <ul class="check" id="check">
+      <li><label><input type="checkbox">注文番号・ASIN・LPN・返品理由を控えた</label></li>
+      <li><label><input type="checkbox">購入者の申告内容(コメント)をそのまま写した</label></li>
+      <li><label><input type="checkbox">LPNが写った写真(外装・中身・付属品)がある</label></li>
+      <li><label><input type="checkbox">申告と矛盾する事実を箇条書きにした</label></li>
+      <li><label><input type="checkbox">仕入れの請求書・領収書をすぐ出せる</label></li>
+      <li><label><input type="checkbox">原価が仕入れ実額で登録されている</label></li>
+      <li><label><input type="checkbox">申請期限をセラセンのヘルプで確認した</label></li>
+      <li><label><input type="checkbox">過去に受けた案内のケースIDがあれば控えた</label></li>
+    </ul>
+    <button class="sub" type="button" id="reset">チェックを外す</button>
+  </div>
+
+  <h2>使える関連ツール</h2>
+  <div class="grid tool-list">
+    <a class="card" href="../return-reply/"><h3>返品・補填の文面</h3><p class="muted">補填申請・追加質問・購入者への返信のテンプレート</p></a>
+    <a class="card" href="../cost-csv/"><h3>原価CSV一括作成</h3><p class="muted">ASINと仕入れ価格からアップロード用CSVを作成</p></a>
+    <a class="card" href="../payment-report/"><h3>セラセンCSV集計</h3><p class="muted">返金・補填の入金を月ごとに確認</p></a>
+  </div>
+</main>
+<script>
+(function () {
+  var KEY = 'sedori-fba-check-v1';
+  var boxes = document.querySelectorAll('#check input');
+  var saved = [];
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+  boxes.forEach(function (b, i) {
+    b.checked = !!saved[i];
+    b.addEventListener('change', function () {
+      try { localStorage.setItem(KEY, JSON.stringify(Array.prototype.map.call(boxes, function (x) { return x.checked; }))); } catch (e) {}
+    });
+  });
+  document.getElementById('reset').addEventListener('click', function () {
+    boxes.forEach(function (b) { b.checked = false; });
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

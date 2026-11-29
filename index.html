@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>せどりブラウザツール</title>
+<meta name="description" content="Amazon物販(せどり)向けの無料ツール集。インストール不要、ブラウザだけで動き、データは外部に送信しません。">
+<link rel="stylesheet" href="common/style.css">
+</head>
+<body>
+<script src="common/nav.js" data-base="./"></script>
+<main>
+  <h1>せどりブラウザツール</h1>
+  <p class="lead">Amazon物販(せどり)の日々の作業を楽にする無料ツール集です。Pythonやソフトのインストールは要らず、ブラウザで開くだけで使えます。読み込んだCSVや入力した内容は、お使いのブラウザの中だけで処理され、外部には送信されません。</p>
+
+  <div class="grid tool-list">
+    <a class="card" href="profit-calculator/">
+      <h3>利益計算</h3>
+      <p>販売価格・仕入れ値・ポイント還元・FBA手数料から、利益・利益率・ROIと、目標利益率から逆算した仕入れ上限を出します。</p>
+      <span class="pill">ポイント還元対応</span>
+    </a>
+    <a class="card" href="payment-report/">
+      <h3>セラセンCSV集計</h3>
+      <p>ペイメントの「日付範囲レポート」CSVを読み込むと、月別の売上・手数料・入金額と、SKU別の集計を出します。原価を貼ると粗利も出ます。</p>
+      <span class="pill">SP-API不要</span>
+    </a>
+    <a class="card" href="cost-csv/">
+      <h3>原価CSV一括作成</h3>
+      <p>ツールのアップロード用フォーマットCSVに、ASIN(SKU)と仕入れ価格を貼り付けるだけで、原価の一括変更用CSVを作ります。</p>
+      <span class="pill">Shift_JIS対応</span>
+    </a>
+    <a class="card" href="fba-reimbursement/">
+      <h3>FBA返品の補填を受けるこつ</h3>
+      <p>返品理由と実際の状態が食い違うときの補填申請の考え方、証拠のそろえ方、伝え方のポイントとチェックリスト。</p>
+      <span class="pill">ガイド</span>
+    </a>
+    <a class="card" href="return-reply/">
+      <h3>返品・補填の文面ジェネレーター</h3>
+      <p>Amazonへの補填申請・追加質問、購入者への返品案内・検品結果の連絡などの下書きを作ります。返金額も自動計算します。</p>
+      <span class="pill">テンプレート7種</span>
+    </a>
+    <a class="card" href="chrome-extension/">
+      <h3>Chrome拡張「せどりASINパネル」</h3>
+      <p>Amazonの商品ページに、ASINのコピー、Keepa・Yahoo!・楽天の検索リンク、簡易利益計算のパネルを出します。</p>
+      <span class="pill">Chrome拡張</span>
+    </a>
+  </div>
+</main>
+</body>
+</html>

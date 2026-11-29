@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>返品・補填の文面ジェネレーター | せどりブラウザツール</title>
+<link rel="stylesheet" href="../common/style.css">
+<style>
+  .layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .fields > div { margin-bottom: 10px; }
+  .fields textarea { min-height: 80px; font-family: inherit; font-size: 14px; }
+  .tpl-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tpl-btns button { font-weight: 500; font-size: 13px; padding: 6px 10px; }
+  .tpl-btns button.on { background: var(--accent); color: #fff; }
+  .tpl-btns button:not(.on) { background: var(--accent-soft); color: var(--accent); }
+  .sticky { position: sticky; top: 12px; }
+</style>
+</head>
+<body>
+<script src="../common/nav.js" data-current="return-reply"></script>
+<main>
+  <h1>返品・補填の文面ジェネレーター</h1>
+  <p class="lead">状況を選んで項目を埋めると、Amazonへの補填申請や購入者への返信の下書きができます。入力内容はこのブラウザの中だけで使われます。</p>
+
+  <div class="card">
+    <div class="muted" style="margin-bottom:6px">Amazon(セラーサポート)あて</div>
+    <div class="tpl-btns" id="tplAmazon"></div>
+    <div class="muted" style="margin:12px 0 6px">購入者あて</div>
+    <div class="tpl-btns" id="tplBuyer"></div>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <h2 style="margin-top:0" id="tplTitle"></h2>
+      <p class="muted" id="tplDesc"></p>
+      <div class="fields" id="fields"></div>
+      <label style="display:flex; gap:6px; align-items:center; color:var(--text)"><input type="checkbox" id="apology">こちらの不手際が確定している(お詫びの一文を入れる)</label>
+      <p class="muted" style="margin-top:4px">不手際が確定していない段階で謝ると、非を認めたと受け取られることがあるため、初期状態ではお詫びを入れていません。</p>
+    </div>
+    <div>
+      <div class="card sticky">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">下書き</h2>
+          <div class="row"><span class="muted" id="copied"></span><button type="button" id="copy">コピー</button></div>
+        </div>
+        <p class="muted" id="subjectLine" style="margin:8px 0 0"></p>
+        <textarea class="prose" id="out" style="margin-top:8px; min-height:420px"></textarea>
+        <p class="note">送信前に、事実関係・金額・名前を必ず確認してください。そのまま送らず、状況に合わせて手直しする前提の下書きです。</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var yen = function (n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); };
+  var num = function (v) { var n = Number(String(v || '').replace(/[¥,円\s]/g, '')); return isFinite(n) ? n : 0; };
+  var lines = function (s) { return String(s || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
+  var bullets = function (s, mark) { return lines(s).map(function (x, i) { return (mark === 'num' ? (i + 1) + '. ' : '・') + x.replace(/^[・\-\*\d\.\)]+\s*/, ''); }).join('\n'); };
+  var or = function (v, ph) { return v && String(v).trim() ? String(v).trim() : ph; };
+
+  var F = {
+    order: { label: '注文番号', ph: '250-0000000-0000000' },
+    product: { label: '商品名', ph: '〇〇 ワイヤレスイヤホン' },
+    asin: { label: 'ASIN・型番', ph: 'B0XXXXXXXX / ABC-123' },
+    lpn: { label: 'LPN', ph: 'LPNNZ000000000' },
+    buyer: { label: '購入者名', ph: '山田' },
+    seller: { label: '署名(ショップ名・担当者)', ph: '〇〇ストア' },
+    reason: { label: '購入者の返品理由・申告内容(そのまま)', ph: '電源が入らない', area: true },
+    facts: { label: '申告と食い違う事実(1行に1つ)', ph: '検品したところ電源は正常に入り、通常どおり動作した\n本体・付属品に使用の形跡が見られない\nLPNラベルが貼られた状態で写真を撮影済み', area: true },
+    pastCase: { label: '根拠にする過去のケースID(任意)', ph: '1234567890' },
+    caseId: { label: '今回のケースID(任意)', ph: '' },
+    attach: { label: '添付する資料(1行に1つ)', ph: 'LPNラベルが写った返品商品の写真\n動作確認の動画\n仕入れ時の請求書', area: true },
+    questions: { label: '確認したいこと(1行に1つ)', ph: '損傷の事実をどのように確認したか\nAmazon責ではないと判断した根拠\n損傷の原因をどう特定したか\n返金区分(全額返金)が妥当とした根拠', area: true },
+    answer: { label: '受け取った回答の要点(任意)', ph: '開封済みのため補填対象外', area: true },
+    price: { label: '本体代金(円)', ph: '19800' },
+    outShip: { label: '往路送料(円)', ph: '0' },
+    condition: { label: '返送品の状態', select: [['unopened', '新品未開封・外観変化なし'], ['unopenedDamaged', '新品未開封・外観変化あり'], ['opened', '開封済み(シュリンク・封印シールが外れている)'], ['defect', '初期不良と認められた']] },
+    conditionCut: { label: '外観変化による減額(円)', ph: '0' },
+    rate: { label: '開封済みの返金率(%)', ph: '50' },
+    returnShip: { label: '返送送料(初期不良時に返金・円)', ph: '0' },
+    collect: { label: '着払いで届いた場合の送料(円)', ph: '0' },
+    missing: { label: '欠品の定価合計(円)', ph: '0' },
+    inspection: { label: '検品結果(1行に1つ)', ph: '本体・付属品に破損は見られない\n動作確認の結果、正常に動作した', area: true },
+    refundDate: { label: '返金(処理)日', ph: '2026/11/20' },
+    refundAmount: { label: '誤って返金された金額(円)', ph: '9800' },
+    deadline: { label: '返送・回答の期限', ph: '受け取りから7日以内' }
+  };
+
+  var APOLOGY = 'このたびは当方の不手際によりご迷惑をおかけし、申し訳ございません。';
+
+  var T = [
+    {
+      id: 'hoten', group: 'amazon', name: '補填申請(申告と状態の相違)',
+      desc: '「不具合あり」等の返品理由と、返ってきた商品の実際の状態が食い違うときの申請文です。',
+      fields: ['order', 'product', 'asin', 'lpn', 'reason', 'facts', 'pastCase', 'attach', 'seller'],
+      subject: function (v) { return '【補填調査のお願い】注文番号 ' + or(v.order, '〇〇') + '(返品理由と返送品の状態の相違)'; },
+      body: function (v) {
+        return 'Amazonセラーサポート ご担当者様\n\n' +
+          'いつもお世話になっております。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          '下記のFBA返品について、購入者様の申告内容と、返送された商品の実際のコンディションに相違があるため、補填の調査をお願いいたします。\n\n' +
+          '■対象\n' +
+          '注文番号:' + or(v.order, '〇〇') + '\n' +
+          '商品名:' + or(v.product, '〇〇') + '\n' +
+          'ASIN・型番:' + or(v.asin, '〇〇') + '\n' +
+          'LPN:' + or(v.lpn, '〇〇') + '\n\n' +
+          '■購入者様の申告内容\n' + or(v.reason, '〇〇') + '\n\n' +
+          '■返送された商品で確認した事実\n' + or(bullets(v.facts), '・〇〇') + '\n\n' +
+          '上記のとおり、申告された症状や、その確認のために行われるはずの使用・検証の形跡は、返送された商品からは確認できませんでした。\n' +
+          (v.pastCase ? '過去のケース(ケースID:' + v.pastCase + ')において、「購入者様の申告内容と実際のコンディションに相違がある場合は補填の調査対象となる」とのご案内をいただいております。本件も同じ基準でのご確認をお願いいたします。\n' : '購入者様の申告内容と実際のコンディションに相違がある場合は、補填の調査対象になると理解しております。本件についてご確認をお願いいたします。\n') +
+          (lines(v.attach).length ? '\n■添付資料\n' + bullets(v.attach) + '\n' : '') +
+          '\n追加で必要な資料があればお知らせください。\nよろしくお願いいたします。\n\n' + or(v.seller, '〇〇');
+      }
+    },
+    {
+      id: 'question', group: 'amazon', name: '回答への追加質問',
+      desc: '「補填対象外」の回答が一般論だけで終わったとき、判断根拠を番号付きで確認する文です。',
+      fields: ['caseId', 'order', 'answer', 'questions', 'pastCase', 'seller'],
+      subject: function (v) { return '【再確認のお願い】' + (v.caseId ? 'ケースID ' + v.caseId + ' ' : '') + '注文番号 ' + or(v.order, '〇〇') + ' の判断根拠について'; },
+      body: function (v) {
+        return 'Amazonセラーサポート ご担当者様\n\n' +
+          'ご回答ありがとうございます。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          (v.caseId ? 'ケースID:' + v.caseId + '\n' : '') + '注文番号:' + or(v.order, '〇〇') + '\n\n' +
+          (v.answer ? 'いただいたご回答は「' + lines(v.answer).join(' ') + '」と理解しております。\n' : '') +
+          '判断の根拠を正しく理解するため、以下の点について個別にご回答をお願いいたします。\n\n' +
+          or(bullets(v.questions, 'num'), '1. 〇〇') + '\n\n' +
+          (v.pastCase ? '過去のケース(ケースID:' + v.pastCase + ')では、申告内容と実際の状態に相違がある場合は調査対象になるとご案内いただいております。本件との違いがあれば、あわせてお知らせください。\n\n' : '') +
+          'お手数をおかけしますが、よろしくお願いいたします。\n\n' + or(v.seller, '〇〇');
+      }
+    },
+    {
+      id: 'conditions', group: 'buyer', name: '返品の受付と返金条件の案内',
+      desc: '自己発送(FBM)で返品の申し出があったときに、返送方法と返金条件を先に伝える文です。条件は自分のショップのルールに合わせて直してください。',
+      fields: ['buyer', 'order', 'product', 'deadline', 'seller'],
+      subject: function (v) { return '返品のお手続きについて(注文番号 ' + or(v.order, '〇〇') + ')'; },
+      body: function (v) {
+        return or(v.buyer, '〇〇') + '様\n\n' +
+          'お問い合わせありがとうございます。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          '「' + or(v.product, '〇〇') + '」(注文番号:' + or(v.order, '〇〇') + ')の返品について、お手続きをご案内いたします。\n\n' +
+          '■返送方法\n' +
+          '・送料元払い(発払い)でご返送ください。着払いの場合は、その送料を返金額から差し引きます。\n' +
+          '・説明書に記載されている付属品はすべて同梱してください。不足がある場合は、不足分の定価を返金額から差し引きます。\n' +
+          (v.deadline ? '・' + v.deadline + 'にご返送をお願いいたします。\n' : '') +
+          '\n■返金額について(到着後に検品して確定します)\n' +
+          '・新品未開封で外観に変化がない場合:本体代金の100%から往路送料を差し引いた金額\n' +
+          '・新品未開封で外観に変化がある場合:本体代金からコンディション低下分と往路送料を差し引いた金額\n' +
+          '・開封済みの場合:コンディションに応じて本体代金の最大50%から往路送料を差し引いた金額\n' +
+          '・シュリンクや封印シールが外れている場合は、開封済みとして扱います。\n' +
+          '・初期不良と確認できた場合:付属品がそろっていることを条件に、返送送料を含めて全額を返金します。\n' +
+          '・店頭やメーカーで初期不良の診断を受けている場合は、診断した担当者のお名前とコメントをお知らせください。\n\n' +
+          'ご不明な点があればお知らせください。\nよろしくお願いいたします。\n\n' + or(v.seller, '〇〇');
+      }
+    },
+    {
+      id: 'defectClaim', group: 'buyer', name: '初期不良の主張への返答',
+      desc: '購入者が初期不良だと主張し続けるときに、検品が必要であることだけを伝えて締める文です。',
+      fields: ['buyer', 'order', 'product', 'seller'],
+      subject: function (v) { return '商品の状態について(注文番号 ' + or(v.order, '〇〇') + ')'; },
+      body: function (v) {
+        return or(v.buyer, '〇〇') + '様\n\n' +
+          'ご連絡ありがとうございます。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          '「' + or(v.product, '〇〇') + '」の症状について、ご申告は重々承知しました。\n' +
+          'ただ、現物が手元にないため、私の手で検品する必要があります。\n' +
+          '前回ご案内した方法でご返送いただき、到着後の検品結果をもとに返金額をご連絡いたします。\n\n' + or(v.seller, '〇〇');
+      }
+    },
+    {
+      id: 'refundResult', group: 'buyer', name: '検品結果と返金額のお知らせ',
+      desc: '返送品を検品した結果と、条件に沿って計算した返金額を伝える文です。金額は自動で計算されます。',
+      fields: ['buyer', 'order', 'product', 'condition', 'price', 'outShip', 'conditionCut', 'rate', 'returnShip', 'collect', 'missing', 'inspection', 'seller'],
+      subject: function (v) { return '検品結果と返金額のご連絡(注文番号 ' + or(v.order, '〇〇') + ')'; },
+      body: function (v) {
+        var price = num(v.price), out = num(v.outShip), cut = num(v.conditionCut), rate = v.rate === '' ? 50 : num(v.rate);
+        var collect = num(v.collect), missing = num(v.missing), back = num(v.returnShip);
+        var calc = [], amount;
+        if (v.condition === 'defect') {
+          amount = price + back;
+          calc.push('本体代金 ' + yen(price));
+          if (back) calc.push('返送送料 +' + yen(back));
+        } else if (v.condition === 'opened') {
+          var base = Math.floor(price * rate / 100);
+          amount = base - out;
+          calc.push('本体代金 ' + yen(price) + ' × ' + rate + '% = ' + yen(base));
+          calc.push('往路送料 −' + yen(out));
+        } else if (v.condition === 'unopenedDamaged') {
+          amount = price - cut - out;
+          calc.push('本体代金 ' + yen(price));
+          calc.push('コンディション低下分 −' + yen(cut));
+          calc.push('往路送料 −' + yen(out));
+        } else {
+          amount = price - out;
+          calc.push('本体代金 ' + yen(price));
+          calc.push('往路送料 −' + yen(out));
+        }
+        if (collect) { amount -= collect; calc.push('着払い送料 −' + yen(collect)); }
+        if (missing) { amount -= missing; calc.push('欠品分(定価) −' + yen(missing)); }
+        amount = Math.max(0, amount);
+        var condText = { unopened: '新品未開封(外観変化なし)', unopenedDamaged: '新品未開封(外観変化あり)', opened: '開封済み', defect: '初期不良' }[v.condition || 'unopened'];
+        return or(v.buyer, '〇〇') + '様\n\n' +
+          'ご返送ありがとうございました。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          '「' + or(v.product, '〇〇') + '」(注文番号:' + or(v.order, '〇〇') + ')の検品が完了しましたので、結果をお知らせします。\n\n' +
+          '■検品結果\n' + (lines(v.inspection).length ? bullets(v.inspection) + '\n' : '') + '・区分:' + condText + '\n\n' +
+          '■返金額\n' + calc.map(function (c) { return '・' + c; }).join('\n') + '\n' +
+          '返金額:' + yen(amount) + '\n\n' +
+          'Amazonを通じて返金手続きを行います。反映まで数日かかる場合があります。\nよろしくお願いいたします。\n\n' + or(v.seller, '〇〇');
+      }
+    },
+    {
+      id: 'refusal', group: 'buyer', name: '受取拒否・キャンセル希望への返答',
+      desc: '発送後にキャンセル希望や受取拒否の連絡が来たときの文です。',
+      fields: ['buyer', 'order', 'product', 'outShip', 'seller'],
+      subject: function (v) { return 'キャンセルのご希望について(注文番号 ' + or(v.order, '〇〇') + ')'; },
+      body: function (v) {
+        return or(v.buyer, '〇〇') + '様\n\n' +
+          'ご連絡ありがとうございます。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          '「' + or(v.product, '〇〇') + '」(注文番号:' + or(v.order, '〇〇') + ')はすでに発送済みのため、ここからのキャンセルはできません。\n' +
+          '受取拒否をされた場合は、商品が当店に戻り次第、状態を確認したうえで返金いたします。その際、往路送料' + (num(v.outShip) ? '(' + yen(num(v.outShip)) + ')' : '') + 'と、当店への返送にかかる送料を返金額から差し引きます。\n' +
+          'いったんお受け取りいただいたうえで、未開封のまま返品のお手続きをしていただくこともできます。\n\n' +
+          'よろしくお願いいたします。\n\n' + or(v.seller, '〇〇');
+      }
+    },
+    {
+      id: 'misRefund', group: 'buyer', name: '誤返金の再請求のお願い',
+      desc: '返品が届いていない・別の注文と取り違えたなどで誤って返金してしまったときの文です。この場合は当方の不手際なので、お詫びを入れる設定にしています。',
+      apologyDefault: true,
+      fields: ['buyer', 'order', 'product', 'refundDate', 'refundAmount', 'seller'],
+      subject: function (v) { return '返金に関するお願い(注文番号 ' + or(v.order, '〇〇') + ')'; },
+      body: function (v) {
+        return or(v.buyer, '〇〇') + '様\n\n' +
+          'いつもご利用ありがとうございます。' + or(v.seller, '〇〇') + 'です。\n' +
+          (v.apology ? APOLOGY + '\n' : '') +
+          '「' + or(v.product, '〇〇') + '」(注文番号:' + or(v.order, '〇〇') + ')について、' + or(v.refundDate, '〇月〇日') + 'に当店の処理誤りで' + (num(v.refundAmount) ? yen(num(v.refundAmount)) + 'を' : '') + '返金してしまいました。\n' +
+          '商品はお手元でお使いいただいているものと存じます。大変お手数ですが、返金分のお支払いについてご相談させてください。\n' +
+          'お支払いの方法をご案内しますので、ご都合をお知らせいただけますと幸いです。\n\n' +
+          'よろしくお願いいたします。\n\n' + or(v.seller, '〇〇');
+      }
+    }
+  ];
+
+  var KEY = 'sedori-return-reply-v1';
+  var values = {};
+  try { values = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  var current = T[0];
+
+  function renderButtons() {
+    ['amazon', 'buyer'].forEach(function (g) {
+      var box = $(g === 'amazon' ? 'tplAmazon' : 'tplBuyer');
+      box.innerHTML = '';
+      T.filter(function (t) { return t.group === g; }).forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.textContent = t.name;
+        b.className = t === current ? 'on' : '';
+        b.addEventListener('click', function () { select(t); });
+        box.appendChild(b);
+      });
+    });
+  }
+
+  function select(t) {
+    current = t;
+    $('tplTitle').textContent = t.name;
+    $('tplDesc').textContent = t.desc;
+    $('apology').checked = !!t.apologyDefault;
+    var html = '';
+    t.fields.forEach(function (id) {
+      var f = F[id];
+      var val = values[id] == null ? '' : values[id];
+      var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+      html += '<div><label for="f_' + id + '">' + f.label + '</label>';
+      if (f.select) {
+        html += '<select id="f_' + id + '" data-k="' + id + '">' + f.select.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+      } else if (f.area) {
+        html += '<textarea id="f_' + id + '" data-k="' + id + '" placeholder="' + esc(f.ph) + '">' + esc(val) + '</textarea>';
+      } else {
+        html += '<input type="text" id="f_' + id + '" data-k="' + id + '" placeholder="' + esc(f.ph) + '" value="' + esc(val) + '">';
+      }
+      html += '</div>';
+    });
+    $('fields').innerHTML = html;
+    Array.prototype.forEach.call($('fields').querySelectorAll('[data-k]'), function (el) {
+      el.addEventListener('input', update);
+      el.addEventListener('change', update);
+    });
+    renderButtons();
+    update();
+  }
+
+  function update() {
+    Array.prototype.forEach.call($('fields').querySelectorAll('[data-k]'), function (el) { values[el.dataset.k] = el.value; });
+    try { localStorage.setItem(KEY, JSON.stringify(values)); } catch (e) {}
+    var v = Object.assign({}, values, { apology: $('apology').checked });
+    if (!v.condition) v.condition = 'unopened';
+    $('subjectLine').textContent = '件名:' + current.subject(v);
+    $('out').value = current.body(v);
+    $('copied').textContent = '';
+  }
+
+  $('apology').addEventListener('change', update);
+  $('copy').addEventListener('click', function () {
+    var text = '件名:' + current.subject(Object.assign({}, values, { apology: $('apology').checked })) + '\n\n' + $('out').value;
+    var done = function () { $('copied').textContent = 'コピーしました'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { $('out').select(); document.execCommand('copy'); done(); });
+    } else { $('out').select(); document.execCommand('copy'); done(); }
+  });
+
+  select(T[0]);
+})();
+</script>
+</body>
+</html>

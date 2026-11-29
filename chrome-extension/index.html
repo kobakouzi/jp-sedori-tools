@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrome拡張「せどりASINパネル」 | せどりブラウザツール</title>
+<link rel="stylesheet" href="../common/style.css">
+</head>
+<body>
+<script src="../common/nav.js" data-current="chrome-extension"></script>
+<main>
+  <h1>Chrome拡張「せどりASINパネル」</h1>
+  <p class="lead">Amazon.co.jpの商品ページの右下に小さなパネルを出します。ASINのコピー、Keepa・Yahoo!ショッピング・楽天・価格.comへの検索リンク、その場での簡易利益計算ができます。</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">できること</h2>
+    <ul>
+      <li>ASINをワンクリックでコピー</li>
+      <li>商品名から型番らしき文字列を拾って、他サイトの検索リンクを作成(検索ワードは手で直せます)</li>
+      <li>ページの販売価格を読み取り、仕入れ価格・ポイント還元率を入れると利益と利益率を表示</li>
+      <li>販売手数料率・FBA手数料・ポイント還元率の初期値は設定画面で変更可能</li>
+    </ul>
+    <p class="note">ページに表示されている情報を読むだけで、どこにもデータを送りません。KeepaのAPIキーも不要です。</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">インストール方法(3分)</h2>
+    <ol>
+      <li><a href="sedori-asin-panel.zip">sedori-asin-panel.zip</a> をダウンロードして、ダブルクリックで解凍します。</li>
+      <li>Chromeのアドレスバーに <code>chrome://extensions</code> と入力して開きます。</li>
+      <li>右上の「デベロッパーモード」をオンにします。</li>
+      <li>「パッケージ化されていない拡張機能を読み込む」を押し、解凍してできたフォルダを選びます。</li>
+      <li>Amazon.co.jpの商品ページを開くと、右下にパネルが出ます。</li>
+    </ol>
+    <p class="muted">初期値を変えるときは、<code>chrome://extensions</code> の「せどりASINパネル」→「詳細」→「拡張機能のオプション」を開きます。</p>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,78 @@
+# せどりブラウザツール (jp-sedori-tools)
+
+Amazon.co.jp で物販(せどり)をしている個人セラー向けの、無料ツール集です。
+
+- **インストール不要**:ブラウザでページを開くだけで使えます。Python も Node.js も要りません。
+- **データは外部に送信しません**:読み込んだCSVや入力内容は、すべてお使いのブラウザの中だけで処理されます。サーバーはありません。
+- **日本のセラーセントラル向け**:Shift_JIS のCSV、日本語の列名、ポイント還元を前提にしています。
+
+## ツール一覧
+
+| ツール | できること |
+| --- | --- |
+| [利益計算](profit-calculator/) | 販売価格・仕入れ値・ポイント還元・FBA手数料から利益・利益率・ROIを計算。目標利益率から仕入れ上限を逆算 |
+| [セラセンCSV集計](payment-report/) | ペイメントの「日付範囲レポート(トランザクション)」CSVから、月別・種類別・SKU別に集計。原価を貼れば粗利も |
+| [原価CSV一括作成](cost-csv/) | ツールのアップロード用フォーマットCSVに、ASIN(SKU)と仕入れ価格を流し込んで一括変更用CSVを作成 |
+| [FBA返品の補填を受けるこつ](fba-reimbursement/) | 返品理由と実際の状態が食い違うときの補填申請の考え方と、申請前チェックリスト |
+| [返品・補填の文面ジェネレーター](return-reply/) | Amazonへの補填申請・追加質問、購入者への返品案内・検品結果などの下書き(7種)。返金額も自動計算 |
+| [Chrome拡張「せどりASINパネル」](chrome-extension/) | 商品ページにASINコピー、Keepa・Yahoo!・楽天検索リンク、簡易利益計算のパネルを表示 |
+
+## 使い方
+
+### Webで使う
+
+GitHub Pages で公開しているページを開いてください。
+
+`https://kobakouzi.github.io/jp-sedori-tools/`
+
+### 手元で使う
+
+このリポジトリをZIPでダウンロードして解凍し、`index.html` をブラウザで開くだけで動きます。
+
+### Chrome拡張
+
+`chrome-extension/sedori-asin-panel.zip` を解凍し、`chrome://extensions` で「デベロッパーモード」をオンにして「パッケージ化されていない拡張機能を読み込む」から解凍したフォルダを選びます。
+
+## 構成
+
+```
+index.html              トップページ
+common/                 共通のCSS・CSV処理・ナビゲーション
+vendor/                 encoding-japanese (Shift_JIS変換, MIT)
+profit-calculator/      利益計算
+payment-report/         セラセンCSV集計
+cost-csv/               原価CSV一括作成
+fba-reimbursement/      FBA補填のガイド
+return-reply/           返品・補填の文面ジェネレーター
+chrome-extension/       Chrome拡張(extension/ がソース)
+scripts/                拡張ZIPの作成スクリプト
+tests/                  ブラウザでの動作テスト(Playwright)
+```
+
+ビルド工程はありません。各ページは素のHTML・CSS・JavaScriptです。
+
+## 開発
+
+```sh
+# 拡張機能のZIPを作り直す
+./scripts/build-extension-zip.sh
+
+# 動作テスト(Node.js と Playwright が必要)
+npm install
+npx playwright install chromium
+npm test
+```
+
+## 注意
+
+- 販売手数料率・FBA手数料などは目安です。Amazonは手数料を改定するため、最新の金額はセラーセントラルで確認してください。
+- 文面ジェネレーターとガイドは、実際に補填が通った経験をもとにした実務メモです。結果を保証するものではありません。
+- Amazon および Amazon.co.jp は Amazon.com, Inc. またはその関連会社の商標です。このプロジェクトはAmazonとは関係ありません。
+
+## 関連プロジェクト
+
+- [jp-spapi-finance](https://github.com/kobakouzi/jp-spapi-finance):SP-APIの財務データを取り込むPythonツール
+
+## ライセンス
+
+MIT License。`vendor/encoding.min.js` は [encoding-japanese](https://github.com/polygonplanet/encoding.js)(MIT)です。

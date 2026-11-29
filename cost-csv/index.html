@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原価CSV一括作成 | せどりブラウザツール</title>
+<link rel="stylesheet" href="../common/style.css">
+</head>
+<body>
+<script src="../common/nav.js" data-current="cost-csv"></script>
+<main>
+  <h1>原価CSV一括作成</h1>
+  <p class="lead">価格改定ツールや在庫管理ツールの「アップロード用フォーマットCSV」を読み込み、ASIN(またはSKU)と仕入れ価格を貼り付けるだけで、原価を一括変更するCSVを作ります。原価が正しく入っていると、FBAの補填申請で「仕入れ原価」を出すときにも困りません。</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. フォーマットCSVを読み込む</h2>
+    <p class="muted" style="margin-top:0">お使いのツールからダウンロードしたテンプレート(見出しだけのもの)か、現在の在庫データのCSVをそのまま使えます。</p>
+    <div class="drop" id="drop">ここにCSVをドラッグ&ドロップ、またはクリックして選択<br><span class="muted">UTF-8・Shift_JIS、カンマ区切り・タブ区切りに対応</span></div>
+    <input type="file" id="file" accept=".csv,.txt,.tsv" hidden>
+    <p id="fileInfo" class="muted"></p>
+
+    <div id="mapBox" style="display:none">
+      <div class="grid">
+        <div><label for="headerRow">見出しの行</label><select id="headerRow"></select></div>
+        <div><label for="keyCol">照合に使う列(ASIN・SKU)</label><select id="keyCol"></select></div>
+        <div><label for="costCol">原価を入れる列</label><select id="costCol"></select></div>
+      </div>
+      <div class="table-wrap" style="margin-top:12px"><table id="preview"></table></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. ASIN(SKU)と仕入れ価格を貼り付ける</h2>
+    <p class="muted" style="margin-top:0">1行に「ASIN 仕入れ価格」。スプレッドシートの2列をそのままコピーして貼り付けられます(タブ・カンマ・スペース区切り)。¥やカンマが付いていても大丈夫です。</p>
+    <textarea id="list" placeholder="B0FSD2DV8Q	15800&#10;B0BBG2R1YK,¥9,980"></textarea>
+    <div class="grid" style="margin-top:10px">
+      <div>
+        <label for="mode">一致した行の扱い</label>
+        <select id="mode">
+          <option value="fill">読み込んだCSVの該当行の原価を書き換える</option>
+          <option value="new">貼り付けた分だけの新しい行を作る(見出しだけのテンプレート用)</option>
+        </select>
+      </div>
+      <div>
+        <label for="onlyMatched">出力する行</label>
+        <select id="onlyMatched">
+          <option value="matched">原価を入れた行だけ</option>
+          <option value="all">すべての行</option>
+        </select>
+      </div>
+      <div>
+        <label for="round">端数</label>
+        <select id="round"><option value="0">そのまま</option><option value="1">円未満を切り捨て</option></select>
+      </div>
+      <div>
+        <label for="enc">出力の文字コード</label>
+        <select id="enc"><option value="same">読み込んだCSVと同じ</option><option value="SJIS">Shift_JIS</option><option value="UTF8">UTF-8(BOM付き)</option><option value="UTF8N">UTF-8(BOMなし)</option></select>
+      </div>
+    </div>
+    <details id="fixedBox" style="margin-top:12px; display:none">
+      <summary>新しい行を作るときに、ほかの列へ入れる固定値</summary>
+      <p class="muted">空欄の列は空のまま出力されます。「{ASIN}」と書くと貼り付けたASIN(SKU)が入ります。</p>
+      <div class="grid" id="fixedFields"></div>
+    </details>
+    <div class="row" style="margin-top:14px">
+      <button id="build" type="button" disabled>CSVを作る</button>
+      <span id="buildInfo" class="muted"></span>
+    </div>
+  </div>
+
+  <div class="card" id="outBox" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">3. 確認してダウンロード</h2>
+      <button id="dl" type="button">CSVをダウンロード</button>
+    </div>
+    <p id="unmatched" class="warn"></p>
+    <div class="table-wrap"><table id="outPreview"></table></div>
+    <p class="note">アップロード前に、ツール側のインポート手順(上書き対象の列、必須列)を確認してください。最初は数行だけでテストするのが安全です。</p>
+  </div>
+</main>
+
+<script src="../vendor/encoding.min.js"></script>
+<script src="../common/csv.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.SedoriCSV;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var st = { rows: null, encoding: 'UTF8', delimiter: ',', name: 'cost.csv', out: null };
+
+  var KEY_HINT = /asin|sku|出品者sku|商品コード/i;
+  var COST_HINT = /原価|仕入|cost|purchase/i;
+
+  function opt(sel, items, selected) {
+    sel.innerHTML = items.map(function (t, i) { return '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('');
+  }
+
+  function header() { return st.rows[Number($('headerRow').value)] || []; }
+
+  function guessCols() {
+    var h = header();
+    var key = h.findIndex(function (v) { return /^asin$/i.test(String(v).trim()); });
+    if (key < 0) key = h.findIndex(function (v) { return KEY_HINT.test(v); });
+    var cost = h.findIndex(function (v) { return COST_HINT.test(v); });
+    var labels = h.map(function (v, i) { return (i + 1) + '列目: ' + (v || '(空)'); });
+    opt($('keyCol'), labels, Math.max(0, key));
+    opt($('costCol'), labels, cost >= 0 ? cost : Math.min(1, labels.length - 1));
+    renderFixed();
+    renderPreview();
+  }
+
+  function renderPreview() {
+    var hr = Number($('headerRow').value);
+    var k = Number($('keyCol').value), c = Number($('costCol').value);
+    var rows = st.rows.slice(hr, hr + 6);
+    $('preview').innerHTML = rows.map(function (r, ri) {
+      var tag = ri === 0 ? 'th' : 'td';
+      return '<tr>' + r.map(function (v, i) {
+        var style = i === k ? ' style="background:var(--accent-soft)"' : (i === c ? ' style="background:rgba(21,128,61,.12)"' : '');
+        return '<' + tag + style + '>' + esc(v) + '</' + tag + '>';
+      }).join('') + '</tr>';
+    }).join('');
+  }
+
+  function renderFixed() {
+    var h = header(), k = Number($('keyCol').value), c = Number($('costCol').value);
+    $('fixedFields').innerHTML = h.map(function (name, i) {
+      if (i === k || i === c) return '';
+      return '<div><label>' + esc(name || (i + 1) + '列目') + '</label><input type="text" data-col="' + i + '"></div>';
+    }).join('');
+  }
+
+  function parseList() {
+    var list = [];
+    $('list').value.split(/\r?\n/).forEach(function (line) {
+      var t = line.trim();
+      if (!t) return;
+      var m = t.match(/^"?([^\t, "]+)"?[\t, ]+(.+)$/);
+      if (!m) return;
+      var key = m[1].replace(/^"|"$/g, '').trim();
+      var cost = C.toNumber(m[2].replace(/^"|"$/g, ''));
+      if (!key || /^asin$|^sku$/i.test(key)) return;
+      list.push({ key: key, cost: cost });
+    });
+    return list;
+  }
+
+  function build() {
+    var hr = Number($('headerRow').value);
+    var k = Number($('keyCol').value), c = Number($('costCol').value);
+    var h = header();
+    var list = parseList();
+    var round = $('round').value === '1';
+    var fmt = function (n) { return round ? String(Math.floor(n)) : String(n); };
+    if (!list.length) { $('buildInfo').innerHTML = '<span class="bad">貼り付け欄からASIN(SKU)と価格を読み取れませんでした。</span>'; return; }
+
+    var out = st.rows.slice(0, hr + 1).map(function (r) { return r.slice(); });
+    var unmatched = [];
+
+    if ($('mode').value === 'new') {
+      var fixed = {};
+      Array.prototype.forEach.call($('fixedFields').querySelectorAll('input'), function (inp) { if (inp.value) fixed[inp.dataset.col] = inp.value; });
+      list.forEach(function (it) {
+        var row = h.map(function (_, i) { return fixed[i] != null ? fixed[i].replace(/\{ASIN\}/g, it.key) : ''; });
+        row[k] = it.key; row[c] = fmt(it.cost);
+        out.push(row);
+      });
+    } else {
+      var map = {};
+      list.forEach(function (it) { map[it.key.toUpperCase()] = it; });
+      var used = {};
+      st.rows.slice(hr + 1).forEach(function (r) {
+        if (!r.some(function (v) { return v !== ''; })) return;
+        var key = String(r[k] || '').trim().toUpperCase();
+        var hit = map[key];
+        var row = r.slice();
+        while (row.length < h.length) row.push('');
+        if (hit) { row[c] = fmt(hit.cost); used[key] = 1; out.push(row); }
+        else if ($('onlyMatched').value === 'all') out.push(row);
+      });
+      unmatched = list.filter(function (it) { return !used[it.key.toUpperCase()]; }).map(function (it) { return it.key; });
+    }
+
+    st.out = out;
+    var body = out.length - (hr + 1);
+    $('buildInfo').textContent = body + '行を作成しました。';
+    $('unmatched').textContent = unmatched.length ? '読み込んだCSVに見つからなかったASIN(SKU) ' + unmatched.length + '件: ' + unmatched.slice(0, 30).join(', ') + (unmatched.length > 30 ? ' …' : '') : '';
+    $('outPreview').innerHTML = out.slice(hr, hr + 21).map(function (r, ri) {
+      var tag = ri === 0 ? 'th' : 'td';
+      return '<tr>' + r.map(function (v, i) { return '<' + tag + (i === c && ri ? ' class="num good"' : '') + '>' + esc(v) + '</' + tag + '>'; }).join('') + '</tr>';
+    }).join('');
+    $('outBox').style.display = '';
+  }
+
+  async function onFile(file) {
+    var res = await C.readFileText(file);
+    st.delimiter = C.guessDelimiter(res.text);
+    st.rows = C.parse(res.text, st.delimiter);
+    st.encoding = res.encoding === 'SJIS' ? 'SJIS' : (res.hasBom ? 'UTF8' : 'UTF8N');
+    // ASCII suffix: some Chrome builds drop non-ASCII download names.
+    st.name = file.name.replace(/(\.\w+)?$/, '_cost$1');
+    if (!/\.\w+$/.test(st.name)) st.name += '.csv';
+    if (!st.rows.length) { $('fileInfo').innerHTML = '<span class="bad">中身が空のようです。</span>'; return; }
+    var first = st.rows.findIndex(function (r) { return r.filter(function (v) { return v !== ''; }).length >= 2; });
+    var labels = st.rows.slice(0, Math.min(10, st.rows.length)).map(function (r, i) { return (i + 1) + '行目: ' + r.slice(0, 4).join(' | ').slice(0, 60); });
+    opt($('headerRow'), labels, Math.max(0, first));
+    $('fileInfo').textContent = file.name + '(' + (st.rows.length) + '行、' + (st.encoding === 'SJIS' ? 'Shift_JIS' : 'UTF-8') + '、' + (st.delimiter === '\t' ? 'タブ区切り' : 'カンマ区切り') + ')';
+    $('mapBox').style.display = '';
+    $('build').disabled = false;
+    $('mode').value = st.rows.length - Math.max(0, first) <= 1 ? 'new' : 'fill';
+    onMode();
+    guessCols();
+  }
+
+  function onMode() {
+    var isNew = $('mode').value === 'new';
+    $('fixedBox').style.display = isNew ? '' : 'none';
+    $('onlyMatched').disabled = isNew;
+  }
+
+  C.bindDrop($('drop'), $('file'), onFile);
+  $('headerRow').addEventListener('change', guessCols);
+  $('keyCol').addEventListener('change', function () { renderFixed(); renderPreview(); });
+  $('costCol').addEventListener('change', function () { renderFixed(); renderPreview(); });
+  $('mode').addEventListener('change', onMode);
+  $('build').addEventListener('click', build);
+  $('dl').addEventListener('click', function () {
+    var enc = $('enc').value === 'same' ? st.encoding : $('enc').value;
+    C.download(st.name, C.stringify(st.out, st.delimiter), enc);
+  });
+})();
+</script>
+</body>
+</html>

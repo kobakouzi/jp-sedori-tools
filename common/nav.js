@@ -1,0 +1,29 @@
+(function () {
+  'use strict';
+  var script = document.currentScript;
+  var base = script.getAttribute('data-base') || '../';
+  var current = script.getAttribute('data-current') || '';
+  var tools = [
+    ['profit-calculator', '利益計算'],
+    ['payment-report', 'セラセンCSV集計'],
+    ['cost-csv', '原価CSV一括作成'],
+    ['fba-reimbursement', 'FBA補填のこつ'],
+    ['return-reply', '返品・補填の文面'],
+    ['chrome-extension', 'Chrome拡張']
+  ];
+  var header = document.createElement('header');
+  header.className = 'site';
+  var html = '<div class="inner"><a class="brand" href="' + base + '">せどりブラウザツール</a><nav>';
+  tools.forEach(function (t) {
+    html += '<a href="' + base + t[0] + '/"' + (t[0] === current ? ' class="on"' : '') + '>' + t[1] + '</a>';
+  });
+  html += '</nav></div>';
+  header.innerHTML = html;
+  document.body.insertBefore(header, document.body.firstChild);
+
+  var footer = document.createElement('footer');
+  footer.className = 'site';
+  footer.innerHTML = '入力したデータやファイルはお使いのブラウザの中だけで処理され、外部には送信されません。' +
+    '手数料率などは目安です。最新の金額はセラーセントラルで確認してください。MIT License。';
+  document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(footer); });
+})();
