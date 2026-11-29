@@ -5,7 +5,7 @@
   var current = script.getAttribute('data-current') || '';
   var tools = [
     ['profit-calculator', '利益計算'],
-    ['payment-report', 'セラセンCSV集計'],
+    ['https://kobakouzi.github.io/jp-spapi-finance/', 'セラセンCSV集計 ↗'],
     ['cost-csv', '原価CSV一括作成'],
     ['fba-reimbursement', 'FBA補填のこつ'],
     ['return-reply', '返品・補填の文面'],
@@ -15,7 +15,8 @@
   header.className = 'site';
   var html = '<div class="inner"><a class="brand" href="' + base + '">せどりブラウザツール</a><nav>';
   tools.forEach(function (t) {
-    html += '<a href="' + base + t[0] + '/"' + (t[0] === current ? ' class="on"' : '') + '>' + t[1] + '</a>';
+    var href = /^https?:/.test(t[0]) ? t[0] : base + t[0] + '/';
+    html += '<a href="' + href + '"' + (t[0] === current ? ' class="on"' : '') + '>' + t[1] + '</a>';
   });
   html += '</nav></div>';
   header.innerHTML = html;

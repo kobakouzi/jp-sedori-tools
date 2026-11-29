@@ -11,7 +11,7 @@ Amazon.co.jp で物販(せどり)をしている個人セラー向けの、無�
 | ツール | できること |
 | --- | --- |
 | [利益計算](profit-calculator/) | 販売価格・仕入れ値・ポイント還元・FBA手数料から利益・利益率・ROIを計算。目標利益率から仕入れ上限を逆算 |
-| [セラセンCSV集計](payment-report/) | ペイメントの「日付範囲レポート(トランザクション)」CSVから、月別・種類別・SKU別に集計。原価を貼れば粗利も |
+| [セラセンCSV集計](https://kobakouzi.github.io/jp-spapi-finance/) | 姉妹プロジェクト [jp-spapi-finance](https://github.com/kobakouzi/jp-spapi-finance) のWeb版。セラセンのCSVを入れるだけで月別に集計 |
 | [原価CSV一括作成](cost-csv/) | ツールのアップロード用フォーマットCSVに、ASIN(SKU)と仕入れ価格を流し込んで一括変更用CSVを作成 |
 | [FBA返品の補填を受けるこつ](fba-reimbursement/) | 返品理由と実際の状態が食い違うときの補填申請の考え方と、申請前チェックリスト |
 | [返品・補填の文面ジェネレーター](return-reply/) | Amazonへの補填申請・追加質問、購入者への返品案内・検品結果などの下書き(7種)。返金額も自動計算 |
@@ -40,7 +40,7 @@ index.html              トップページ
 common/                 共通のCSS・CSV処理・ナビゲーション・手数料表(fees.js)
 vendor/                 encoding-japanese (Shift_JIS変換, MIT)
 profit-calculator/      利益計算
-payment-report/         セラセンCSV集計
+payment-report/         旧URL用の案内(jp-spapi-finance へ移動)
 cost-csv/               原価CSV一括作成
 fba-reimbursement/      FBA補填のガイド
 return-reply/           返品・補填の文面ジェネレーター
@@ -71,7 +71,7 @@ npm test
 
 ## 関連プロジェクト
 
-- [jp-spapi-finance](https://github.com/kobakouzi/jp-spapi-finance):SP-APIの財務データを取り込むPythonツール
+- [jp-spapi-finance](https://github.com/kobakouzi/jp-spapi-finance):SP-APIの財務データの取り込みと、セラセンCSVの月別集計(Python版・Web版)。売上・手数料の集計はこちらが担当しています
 
 ## ライセンス
 

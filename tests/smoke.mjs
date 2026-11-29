@@ -81,26 +81,19 @@ async function open(p) {
   check('profit: no errors', errors.length === 0, errors.join(' | '));
 }
 
-// 3. Payment report (Shift_JIS)
+// 3. CSV summary now lives in jp-spapi-finance: links point there, old URL forwards
 {
-  const { page, errors } = await open('payment-report/index.html');
-  await page.setInputFiles('#file', fx('payment-report-sjis.csv'));
-  await page.waitForSelector('#result', { state: 'visible' });
-  const rows = await page.$$eval('#monthTable tbody tr', trs => trs.map(tr => [...tr.cells].map(td => td.textContent)));
-  const oct = rows.find(r => r[0] === '2026-10');
-  const nov = rows.find(r => r[0] === '2026-11');
-  check('report: October total excludes transfer (3,769)', oct && oct[12] === '¥3,769', oct && oct[12]);
-  check('report: November total (30,082)', nov && nov[12] === '¥30,082', nov && nov[12]);
-  check('report: October orders 2 / units 3 / returns 1', oct && oct[1] === '2' && oct[2] === '3' && oct[3] === '1', oct && oct.slice(1, 4).join(','));
-  check('report: grand total row', rows.some(r => r[0] === '合計'));
-  await page.click('details summary');
-  await page.fill('#costs', 'SKU-A,13000\nSKU-B,2500');
-  await page.click('#recalc');
-  const sku = await page.$$eval('#skuTable tbody tr', trs => trs.map(tr => [...tr.cells].map(td => td.textContent)));
-  const a = sku.find(r => r[0] === 'SKU-A');
-  // SKU-A: qty 1+1-1 = 1, total 17504-18335+17702 = 16871, cogs 13000 -> 3871
-  check('report: SKU-A gross profit 3,871', a && a[6] === '¥3,871', a && a.join(','));
-  check('report: no errors', errors.length === 0, errors.join(' | '));
+  const EXT = 'https://kobakouzi.github.io/jp-spapi-finance/';
+  const { page, errors } = await open('index.html');
+  const hrefs = await page.$$eval('a', as => as.map(a => a.getAttribute('href')));
+  check('link: top card points to jp-spapi-finance', hrefs.filter(h => h === EXT).length >= 2, hrefs.join(' '));
+  check('link: no local payment-report links remain', !hrefs.some(h => h && h.includes('payment-report')));
+  const old = await context.newPage();
+  await old.route('https://kobakouzi.github.io/**', r => r.fulfill({ status: 200, body: 'ok' }));
+  await old.goto(url('payment-report/index.html'));
+  check('link: old page shows notice', (await old.textContent('h1')).includes('移動しました'));
+  check('link: old page links to new place', (await old.getAttribute('a.btn', 'href')) === EXT);
+  check('link: no errors', errors.length === 0, errors.join(' | '));
 }
 
 // 4. Cost CSV - fill mode with Shift_JIS template
