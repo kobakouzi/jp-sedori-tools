@@ -8,6 +8,9 @@
 
   var EXCESS = '要確認(返品数>購入数)';
   var UNKNOWN = '単価不明';
+  var NOT_SINGLE = '品が決まらない(1つの注文に複数の品)';
+  var QTY_MISMATCH = '要確認(購入数の記載が食い違う)';
+  var DISCOUNT = '要確認(割引あり)';
   var RETURNED = '購買者からの返品';
   var ADJUSTMENT = 'アカウントの調整';
 
@@ -97,24 +100,108 @@
       var sorted = g.dates.slice().sort();
       var start = sorted[0], end = sorted[sorted.length - 1];
       return {
-        order: g.order, asin: g.asin, name: g.name.slice(0, 30), count: g.count, quantity: returned,
+        account: '法人', order: g.order, asin: g.asin, name: g.name.slice(0, 30), count: g.count, quantity: returned,
         unit: unit, full: full, amount: g.amount, gap: gap, adjustment: g.adjustment,
         period: start === end ? start : start + '〜' + end, note: note
       };
     });
-    items.sort(function (a, b) { return (b.gap || 0) - (a.gap || 0); });
+    return summarize(items);
+  }
 
-    var total = 0, unknown = 0, excess = 0;
+  /** 項目を不足の大きい順に並べ、合計と件数を出す。法人と個人を合わせる時にも使う。 */
+  function summarize(items) {
+    items = items.slice().sort(function (a, b) { return (b.gap || 0) - (a.gap || 0); });
+    var total = 0, unknown = 0, excess = 0, other = 0;
     items.forEach(function (it) {
       total += Math.max(0, it.gap || 0);
       if (it.note === UNKNOWN) unknown++;
-      if (it.note === EXCESS) excess++;
+      else if (it.note === EXCESS) excess++;
+      else if (it.note) other++;
     });
-    return { items: items, total: total, unknown: unknown, excess: excess };
+    return { items: items, total: total, unknown: unknown, excess: excess, other: other };
   }
 
-  var COLUMNS = ['注文番号', 'ASIN', '品名', '返品の返金件数', '返品数量', '税込単価', '全額なら', '返金の額', '不足', '調整の額', '返金日の範囲', 'メモ'];
-  var FIELDS = ['order', 'asin', 'name', 'count', 'quantity', 'unit', 'full', 'amount', 'gap', 'adjustment', 'period', 'note'];
+  function tryNumber(value) {
+    try { return number(value); } catch (e) { return null; }
+  }
+
+  function isoDay(value) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value).trim());
+    if (!m) throw new Error('返金日を読めません(' + JSON.stringify(value) + ')');
+    return m[1] + '-' + m[2] + '-' + m[3];
+  }
+
+  /**
+   * 個人アカウント(Amazonの「データのリクエスト」で届く Your Orders)。
+   * refunds: Refund Details.csv、orders: Order History.csv を toObjects() したもの。
+   * 返金に ASIN が無いため、1つの注文に1種類の品だけのときだけ不足を出す。
+   * Refund Details.csv には、Creation Date だけが違う同じ返金が何行も出ることがある。
+   * 注文・返金日時(ミリ秒まで)・額・数量・理由が同じ行は1件として数える。
+   * 割引のある注文は、割引後の額で返金されると不足に見えるため合計に入れない。
+   */
+  function computePersonal(orders, refunds) {
+    var byOrder = {};
+    orders.forEach(function (row) {
+      var o = need(row, 'Order ID'), asin = need(row, 'ASIN');
+      var e = byOrder[o] = byOrder[o] || { asins: [], name: '', units: [], qtys: [], discount: false };
+      if (e.asins.indexOf(asin) < 0) e.asins.push(asin);
+      e.name = e.name || row['Product Name'] || '';
+      var unit = tryNumber(row['Unit Price']), tax = tryNumber(row['Unit Price Tax']);
+      unit = unit === null || tax === null ? null : unit + tax; // 読めない値は単価不明にする
+      if (e.units.indexOf(unit) < 0) e.units.push(unit);
+      var q = tryNumber(row['Original Quantity']);
+      if (e.qtys.indexOf(q) < 0) e.qtys.push(q);
+      var d = String(row['Total Discounts'] || '').replace(/['"\s¥￥,-]/g, '');
+      if (d && !/^0+(\.0+)?$/.test(d)) e.discount = true;
+    });
+
+    var groups = {}, keys = [], seen = {};
+    refunds.forEach(function (row) {
+      var o = need(row, 'Order ID');
+      var sig = [o, need(row, 'Refund Date'), row['Refund Amount'], row['Quantity'], row['Reversal Reason']].join('\t');
+      if (seen[sig]) return; // Creation Date だけが違う同じ返金
+      seen[sig] = true;
+      if (!o) throw new Error('返金の行に注文番号(Order ID)がありません');
+      var g = groups[o];
+      if (!g) { g = groups[o] = { count: 0, quantity: 0, amount: 0, adjustment: 0, dates: [] }; keys.push(o); }
+      g.dates.push(isoDay(need(row, 'Refund Date')));
+      var amount = number(need(row, 'Refund Amount'));
+      if (need(row, 'Reversal Reason') === 'Account adjustment') { g.adjustment += amount; return; }
+      g.count += 1;
+      g.quantity += number(need(row, 'Quantity'));
+      g.amount += amount;
+    });
+
+    var items = keys.map(function (o) {
+      var g = groups[o], e = byOrder[o];
+      var single = e && e.asins.length === 1;
+      var unit = single && e.units.length === 1 ? e.units[0] : null;
+      var bought = single && e.qtys.length === 1 ? e.qtys[0] : null;
+      var qtyKnown = single && e.qtys.length === 1 && bought !== null;
+      var note = '';
+      if (g.count) {
+        if (!e) note = UNKNOWN;
+        else if (!single) note = NOT_SINGLE;
+        else if (!qtyKnown) note = e.qtys.length > 1 ? QTY_MISMATCH : UNKNOWN;
+        else if (g.quantity > bought) note = EXCESS;
+        else if (unit === null) note = UNKNOWN;
+        else if (e.discount) note = DISCOUNT;
+      }
+      var full = note ? null : (unit || 0) * g.quantity;
+      var gap = note ? null : full - g.amount;
+      var sorted = g.dates.slice().sort();
+      var start = sorted[0], end = sorted[sorted.length - 1];
+      return {
+        account: '個人', order: o, asin: single ? e.asins[0] : (e ? '複数' : ''), name: (single ? e.name : '').slice(0, 30),
+        count: g.count, quantity: g.quantity, unit: unit, full: full, amount: g.amount, gap: gap,
+        adjustment: g.adjustment, period: start === end ? start : start + '〜' + end, note: note
+      };
+    });
+    return summarize(items);
+  }
+
+  var COLUMNS = ['アカウント', '注文番号', 'ASIN', '品名', '返品の返金件数', '返品数量', '税込単価', '全額なら', '返金の額', '不足', '調整の額', '返金日の範囲', 'メモ'];
+  var FIELDS = ['account', 'order', 'asin', 'name', 'count', 'quantity', 'unit', 'full', 'amount', 'gap', 'adjustment', 'period', 'note'];
 
   /** 表の行(見出し付き)。null は「—」。CSV保存に使う。 */
   function table(result) {
@@ -123,5 +210,5 @@
     }));
   }
 
-  global.RefundGap = { toObjects: toObjects, number: number, compute: compute, table: table, COLUMNS: COLUMNS, FIELDS: FIELDS, EXCESS: EXCESS, UNKNOWN: UNKNOWN };
+  global.RefundGap = { toObjects: toObjects, number: number, compute: compute, computePersonal: computePersonal, summarize: summarize, table: table, COLUMNS: COLUMNS, FIELDS: FIELDS, EXCESS: EXCESS, UNKNOWN: UNKNOWN, NOT_SINGLE: NOT_SINGLE, QTY_MISMATCH: QTY_MISMATCH, DISCOUNT: DISCOUNT };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -9,15 +9,15 @@
 <body>
 <script src="../common/nav.js" data-current="refund-gap"></script>
 <main>
-  <h1>返金の不足チェック(Amazonビジネスの仕入れ)</h1>
-  <p class="lead">Amazonビジネスで仕入れた品を返品したのに、返金が全額より少ない品を一覧にします。開封した品の返品は「半額から500円ほど引いた額」で返金されることがあり、残りはAmazonに申請すると戻ることがあります。申請する品と額を探すのに使ってください。</p>
+  <h1>返金の不足チェック(Amazonの仕入れ)</h1>
+  <p class="lead">Amazon(個人・ビジネス)で仕入れた品を返品したのに、返金が全額より少ない品を一覧にします。開封した品の返品は「半額から500円ほど引いた額」で返金されることがあり、残りはAmazonに申請すると戻ることがあります。申請する品と額を探すのに使ってください。</p>
 
   <div class="card">
-    <h2 style="margin-top:0">1. CSVを読み込む</h2>
+    <h2 style="margin-top:0">1. Amazonビジネスの CSV</h2>
     <p class="muted" style="margin-top:0">Amazonビジネスの「レポート」から、同じ期間の<b>返金</b>のCSVと<b>注文履歴</b>のCSVをダウンロードして入れてください。返金のCSVだけでも動きますが、単価が分からないため不足は出ません。</p>
     <div class="grid">
       <div>
-        <label>返金のCSV(必須)</label>
+        <label>返金のCSV</label>
         <div class="drop" id="dropRefunds">ここにドラッグ&ドロップ、またはクリック</div>
         <input type="file" id="fileRefunds" accept=".csv,.txt,.tsv" hidden>
         <p id="infoRefunds" class="muted"></p>
@@ -31,8 +31,27 @@
     </div>
   </div>
 
+  <div class="card">
+    <h2 style="margin-top:0">2. 個人アカウントの CSV</h2>
+    <p class="muted" style="margin-top:0">アカウントサービスの「データのリクエスト」で届く Your Orders の中の <b>Refund Details.csv</b>(返金)と <b>Order History.csv</b>(注文履歴)を入れてください。個人の返金には品(ASIN)が書かれていないため、<b>1つの注文に1種類の品だけ</b>のときに不足を出します。複数の品が入った注文は「品が決まらない」と出すので、注文の詳細で確かめてください。</p>
+    <div class="grid">
+      <div>
+        <label>Refund Details.csv</label>
+        <div class="drop" id="dropPRefunds">ここにドラッグ&ドロップ、またはクリック</div>
+        <input type="file" id="filePRefunds" accept=".csv" hidden>
+        <p id="infoPRefunds" class="muted"></p>
+      </div>
+      <div>
+        <label>Order History.csv</label>
+        <div class="drop" id="dropPOrders">ここにドラッグ&ドロップ、またはクリック</div>
+        <input type="file" id="filePOrders" accept=".csv" hidden>
+        <p id="infoPOrders" class="muted"></p>
+      </div>
+    </div>
+  </div>
+
   <div class="card" id="resultBox" style="display:none">
-    <h2 style="margin-top:0">2. 結果</h2>
+    <h2 style="margin-top:0">3. 結果</h2>
     <p id="summary"></p>
     <div class="table-wrap"><table id="result"></table></div>
     <p style="margin-top:12px"><button class="btn" id="save">結果をCSVで保存</button></p>
@@ -45,6 +64,8 @@
       <li><b>不足</b>=税込単価×返品数−返金の額。<b>調整の額</b>は「アカウントの調整」で後から戻ったお金で、不足からは引いていません(申請済みの分の確認用)。</li>
       <li><b>単価不明</b>:注文履歴に無い注文・単価が1つに決まらない品。合計に入れません。</li>
       <li><b>要確認(返品数>購入数)</b>:同じ返金が2行ある・注文履歴の期間が足りない等。合計に入れません。</li>
+      <li><b>品が決まらない</b>(個人のみ):1つの注文に複数の品があり、どの品の返金か分からないもの。<b>要確認(購入数の記載が食い違う)</b>:同じ注文の行ごとに個数が違うもの。どちらも合計に入れません。</li>
+      <li>個人の <b>要確認(割引あり)</b>:クーポンなどで安く買った注文は、割引後の額で返金されると不足に見えるため合計に入れません。個人の Refund Details.csv には同じ返金が何行も重なって出ることがあるため、返金日時・額・数量・理由が同じ行は1件として数えます。</li>
       <li>返金のCSVに載らない返金があります(カード明細にだけ出る返金など)。不足と出た品は、申請の前にAmazonの支払いの記録で確かめてください。</li>
       <li>1個の返品の返金が2回に分かれると、足りているのに不足と出ることがあります。</li>
     </ul>
@@ -57,7 +78,8 @@
 (function () {
   'use strict';
   var C = window.SedoriCSV, G = window.RefundGap;
-  var data = { refunds: null, orders: null };
+  var data = { refunds: null, orders: null, prefunds: null, porders: null };
+  var INFO = { refunds: 'infoRefunds', orders: 'infoOrders', prefunds: 'infoPRefunds', porders: 'infoPOrders' };
   var last = null;
   function $(id) { return document.getElementById(id); }
   function fmt(v) { return v === null ? '—' : (typeof v === 'number' ? v.toLocaleString('ja-JP') : v); }
@@ -67,15 +89,18 @@
     try {
       var r = await C.readFileText(file);
       data[kind] = G.toObjects(C.parse(r.text));
-      $(kind === 'refunds' ? 'infoRefunds' : 'infoOrders').textContent = file.name + '(' + data[kind].length + '行)';
+      $(INFO[kind]).textContent = file.name + '(' + data[kind].length + '行)';
       run();
     } catch (e) { data[kind] = null; $('error').textContent = file.name + ':' + e.message; }
   }
 
   function run() {
-    if (!data.refunds) return;
+    if (!data.refunds && !data.prefunds) return;
     try {
-      last = G.compute(data.orders || [], data.refunds);
+      var items = [];
+      if (data.refunds) items = items.concat(G.compute(data.orders || [], data.refunds).items);
+      if (data.prefunds) items = items.concat(G.computePersonal(data.porders || [], data.prefunds).items);
+      last = G.summarize(items);
     } catch (e) { $('resultBox').style.display = 'none'; $('error').textContent = e.message; return; }
     var t = $('result'); t.innerHTML = '';
     var head = document.createElement('tr');
@@ -86,14 +111,16 @@
       G.FIELDS.forEach(function (f) { var td = document.createElement('td'); td.textContent = fmt(it[f]); tr.appendChild(td); });
       t.appendChild(tr);
     });
-    $('summary').textContent = '不足の合計:' + last.total.toLocaleString('ja-JP') + '円 / 単価不明 ' + last.unknown + '件 / 要確認 ' + last.excess + '件' +
-      (data.orders ? '' : '(注文履歴のCSVを入れると不足が出ます)');
+    $('summary').textContent = '不足の合計:' + last.total.toLocaleString('ja-JP') + '円 / 単価不明 ' + last.unknown + '件 / 要確認 ' + last.excess + '件' + (last.other ? ' / 品が決まらない等 ' + last.other + '件' : '') +
+      ((data.refunds && !data.orders) || (data.prefunds && !data.porders) ? '(注文履歴のCSVも入れると不足が出ます)' : '');
     $('resultBox').style.display = last.items.length ? '' : 'none';
     if (!last.items.length) $('error').textContent = '返金の行がありません。CSVと期間を確かめてください。';
   }
 
   C.bindDrop($('dropRefunds'), $('fileRefunds'), function (f) { load('refunds', f); });
   C.bindDrop($('dropOrders'), $('fileOrders'), function (f) { load('orders', f); });
+  C.bindDrop($('dropPRefunds'), $('filePRefunds'), function (f) { load('prefunds', f); });
+  C.bindDrop($('dropPOrders'), $('filePOrders'), function (f) { load('porders', f); });
   $('save').addEventListener('click', function () {
     if (last) C.download('返金の不足.csv', C.stringify(G.table(last)), 'UTF8');
   });

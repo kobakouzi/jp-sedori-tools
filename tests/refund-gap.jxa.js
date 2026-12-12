@@ -84,7 +84,61 @@ throwsErr('列の数が合わない', function () { G.toObjects([REFUND_HEAD, ['
 // 8) 表(CSV保存用)
 var t = G.table(G.compute(business([20, 5])[0], business([20, 5])[1]));
 eq('表の見出し', t[0].length, G.COLUMNS.length);
-eq('表の—', t.filter(function (row) { return row[2] === '期間外'; })[0][6], '—');
+eq('表の—', t.filter(function (row) { return row[3] === '期間外'; })[0][7], '—');
+
+// 9) 個人アカウント
+var PO = ['Order ID', 'ASIN', 'Product Name', 'Unit Price', 'Unit Price Tax', 'Original Quantity'];
+var PR = ['Order ID', 'Refund Date', 'Refund Amount', 'Quantity', 'Reversal Reason'];
+var porders = G.toObjects([PO,
+  ['P1', 'HP', 'ヘッドホン', '40,727', '4,073', '2'],            // 1種類だけ・2個
+  ['P2', 'X1', '品X', '1,000', '100', '1'], ['P2', 'X2', '品Y', '2,000', '200', '1'], // 2種類
+  ['P3', 'Q', '品Q', '9,091', '909', '1'], ['P3', 'Q', '品Q', '9,091', '909', '2'],  // 個数が食い違う
+  ['P4', 'R', '品R', '6,750', '675', '1']]);
+var prefunds = G.toObjects([PR,
+  ['P1', '2026-11-20T01:00:00Z', '22,400', '1', 'Customer return'],
+  ['P1', '2026-11-21T01:00:00Z', '22,400', '1', 'Customer return'],
+  ['P1', '2026-12-10T01:00:00Z', '44,800', '2', 'Account adjustment'],
+  ['P2', '2026-11-20T01:00:00Z', '500', '1', 'Customer return'],
+  ['P3', '2026-11-20T01:00:00Z', '5,000', '1', 'Customer return'],
+  ['P4', '2026-11-20T01:00:00Z', '7,425', '1', 'Shipping address is undeliverable'],
+  ['P9', '2026-11-20T01:00:00Z', '100', '1', 'Customer return']]);
+var pr = G.computePersonal(porders, prefunds);
+function po(o) { return pr.items.filter(function (it) { return it.order === o; })[0]; }
+eq('個人 1種類', [po('P1').unit, po('P1').quantity, po('P1').full, po('P1').amount, po('P1').gap, po('P1').adjustment, po('P1').period], [44800, 2, 89600, 44800, 44800, 44800, '2026-11-20〜2026-12-10']);
+eq('個人 複数の品', [po('P2').gap, po('P2').note, po('P2').asin], [null, G.NOT_SINGLE, '複数']);
+eq('個人 個数食い違い', [po('P3').gap, po('P3').note], [null, G.QTY_MISMATCH]);
+eq('個人 全額(届かず)', [po('P4').gap, po('P4').note], [0, '']);
+eq('個人 注文履歴に無い', [po('P9').gap, po('P9').note], [null, G.UNKNOWN]);
+eq('個人 合計', [pr.total, pr.unknown, pr.other], [44800, 1, 2]);
+// 10) 重なった行・割引・読めない値
+var PO2 = ['Order ID', 'ASIN', 'Product Name', 'Unit Price', 'Unit Price Tax', 'Original Quantity', 'Total Discounts'];
+var PR2 = ['Order ID', 'Creation Date', 'Refund Date', 'Refund Amount', 'Quantity', 'Reversal Reason'];
+var o2 = G.toObjects([PO2,
+  ['D1', 'A', '品A', '10,000', '1,000', '2', '0'],
+  ['D2', 'B', '品B', '9,091', '909', '1', "'-500'"],
+  ['D3', 'C', '品C', 'Not Available', 'Not Available', '1', '0']]);
+var r2 = G.computePersonal(o2, G.toObjects([PR2,
+  ['D1', '2026-11-01T00:00:01.000Z', '2026-11-02T00:00:00.123Z', '5,000', '1', 'Customer return'],
+  ['D1', '2026-11-01T00:00:09.000Z', '2026-11-02T00:00:00.123Z', '5,000', '1', 'Customer return'],
+  ['D1', '2026-11-01T00:00:05.000Z', '2026-11-02T00:00:00.123Z', '5,000', '1', 'Customer return'],
+  ['D2', '2026-11-01T00:00:01.000Z', '2026-11-02T00:00:00.000Z', '9,500', '1', 'Customer return'],
+  ['D3', '2026-11-01T00:00:01.000Z', '2026-11-02T00:00:00.000Z', '100', '1', 'Customer return']]));
+function p2(o) { return r2.items.filter(function (it) { return it.order === o; })[0]; }
+eq('重なった行は1件', [p2('D1').count, p2('D1').quantity, p2('D1').amount, p2('D1').gap, p2('D1').note], [1, 1, 5000, 6000, '']);
+eq('割引あり', [p2('D2').gap, p2('D2').note], [null, G.DISCOUNT]);
+eq('読めない単価', [p2('D3').gap, p2('D3').note], [null, G.UNKNOWN]);
+eq('重なり等の合計', r2.total, 6000);
+
+// 法人と合わせる
+var both = G.summarize(G.compute(b[0], b[1]).items.concat(pr.items));
+eq('合わせた合計', [both.total, both.items[0].account], [105327 + 44800, '法人']);
+// 行の順番を入れ替えても同じ
+var pr2 = G.computePersonal(G.toObjects([PO].concat([
+  ['P4', 'R', '品R', '6,750', '675', '1'],
+  ['P3', 'Q', '品Q', '9,091', '909', '2'], ['P3', 'Q', '品Q', '9,091', '909', '1'],
+  ['P2', 'X2', '品Y', '2,000', '200', '1'], ['P2', 'X1', '品X', '1,000', '100', '1'],
+  ['P1', 'HP', 'ヘッドホン', '40,727', '4,073', '2']])), prefunds);
+eq('個人 行の順番', [pr2.total, pr2.unknown, pr2.other], [pr.total, pr.unknown, pr.other]);
 
 console.log((failed ? 'NG' : 'OK') + ' ' + passed + '件合格 ' + failed + '件不合格');
 if (failed && typeof process !== 'undefined') process.exit(1);
