@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Amazon 請求書まとめ保存",
+  "version": "0.2.0",
+  "description": "amazon.co.jp の購入の請求書（PDF）を注文履歴からまとめて保存する（個人・ビジネス）。読むだけで注文は変えない。",
+  "permissions": ["downloads", "storage", "scripting", "tabs"],
+  "host_permissions": ["https://www.amazon.co.jp/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Amazon 請求書まとめ保存" }
+}

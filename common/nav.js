@@ -9,6 +9,7 @@
     ['cost-csv', '原価CSV一括作成'],
     ['fba-reimbursement', 'FBA補填のこつ'],
     ['return-reply', '返品・補填の文面'],
+    ['refund-gap', '返金の不足チェック'],
     ['chrome-extension', 'Chrome拡張']
   ];
   var header = document.createElement('header');

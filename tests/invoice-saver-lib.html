@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>lib.js の単体テスト</title>
+<!-- ブラウザで開くだけで動く -->
+<pre id="out">実行中…</pre>
+<script src="../chrome-extension/invoice-saver/extension/lib.js"></script>
+<script>
+const L = self.InvLib;
+const log = [];
+let fails = 0, n = 0;
+function eq(a, b, name) { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; log.push('NG ' + name + ': ' + JSON.stringify(a) + ' != ' + JSON.stringify(b)); } }
+
+eq(L.parseOrderDate('注文日\n2026年11月28日\n合計'), '20261128', '注文日');
+eq(L.parseOrderDate('2026年1月4日'), '20260104', '注文日1桁');
+eq(L.parseOrderDate('日付なし'), null, '注文日なし');
+
+let html = '<a href="/gp/css/summary/print.html?orderID=X">明細書</a>';
+for (let i = 1; i <= 10; i++) html += `<a href="/documents/download/id-${i}/invoice.pdf?a=1&amp;b=2">請求書 ${i}</a>`;
+html += '<a href="/documents/download/id-3/invoice.pdf?a=1&amp;b=2">重複</a>';
+const links = L.invoiceLinks(html);
+eq(links.length, 10, '請求書10枚');
+eq(links[0], '/documents/download/id-1/invoice.pdf?a=1&b=2', '&amp; を戻す');
+eq(L.invoiceLinks('<a href="/d/invoice.pdf?id=A">1</a><a href="/d/invoice.pdf?id=B">2</a>').length, 2, '? 以降だけ違う請求書は別');
+
+eq(L.isAmazonUrl('/your-orders/invoice/popover?orderId=1', 'https://www.amazon.co.jp/your-orders/orders'), true, '相対リンクはAmazon');
+eq(L.isAmazonUrl('https://s3.amazon.co.jp/x/invoice.pdf'), true, 'Amazonの下の名前');
+eq(L.isAmazonUrl('https://evil.example/invoice.pdf?o=250-1'), false, '外部は不可');
+eq(L.isAmazonUrl('https://amazon.co.jp.evil.example/x'), false, 'まぎらわしい名前は不可');
+eq(L.isAmazonUrl('http://www.amazon.co.jp/x'), false, 'httpは不可');
+eq(L.isAmazonUrl('javascript:alert(1)'), false, 'javascriptは不可');
+
+eq(L.fileName('business', '20261128', '250-1234567-1234567', 10, 10), 'amazon-biz-invoice-20261128-250-1234567-1234567-10.pdf', 'ビジネス名');
+eq(L.fileName('business', '20261128', '250-1234567-1234567', 1, 1), 'amazon-biz-invoice-20261128-250-1234567-1234567.pdf', 'ビジネス1枚');
+eq(L.fileName('personal', '20261203', '249-1111111-2222222', 2, 3), 'amazon-invoice-2026-249-1111111-2222222-2.pdf', '個人名');
+
+eq(L.parseRetryLines('20251121:unknown\n20261205:250-7654321-7654321\n2026:503-1111111-1234567\n# メモ\n250-1234567-1234567\n20261205:250-7654321-7654321\n20261121:D01-1111111-1111111'), [
+  { oid: '250-7654321-7654321', date: '20261205' },
+  { oid: '503-1111111-1234567', date: '2026' },
+  { oid: '250-1234567-1234567', date: null },
+  { oid: 'D01-1111111-1111111', date: '20261121' }], '取り直し一覧');
+
+eq(L.ymdOf('2026-12-05'), '20261205', 'ymd');
+eq(L.ymdOf(''), null, 'ymd空');
+eq(L.nextDay('20261231'), '20270101', '翌日年またぎ');
+eq(L.nextDay('20261205'), '20261206', '翌日');
+
+eq(L.pageIsBeforeSince(['20261130', '20261129'], '20261201'), true, '全部前');
+eq(L.pageIsBeforeSince(['20261202', '20261130'], '20261201'), false, '一部あと');
+eq(L.pageIsBeforeSince([null, null], '20261201'), false, '日付不明は続ける');
+
+const targets = '# generated 2026-12-11 12:00\r\n111-1111111-1111110\r\n[business]\r\n20260228:111-1111111-1111111\r\n# comment\r\n20260228:111-1111111-1111111\r\n[personal]\r\n111-1111111-1111112\r\n[other]\r\n111-1111111-1111113';
+eq(L.parseTargets(targets, 'business'), {generated: '2026-12-11 12:00', list: [{oid: '111-1111111-1111111', date: '20260228'}]}, '対象ビジネス・重複除外');
+eq(L.parseTargets(targets, 'personal').list, [{oid: '111-1111111-1111112', date: null}], '対象個人・日付なし');
+eq(L.parseTargets('[business]\n[personal]', 'business').list, [], '対象節空');
+eq(L.parseTargets('[personal]\n111-1111111-1111112', 'business').list, [], '対象節なし');
+eq(L.parseTargets(targets, 'other').list, [], '不明なアカウント');
+eq(L.parseTargets('', 'personal'), {generated: '', list: []}, '対象ファイル空');
+
+eq(L.maskOrderIds('前 111-1111111-1111111 / 111-1111111-1111112 後'), '前 ***-*******-****1111 / ***-*******-****1112 後', '複数の番号を伏せる');
+eq(L.maskOrderIds('D11-1111111-1111113'), '***-*******-****1113', 'デジタル注文も伏せる');
+eq(L.maskOrderIds('2026年 2ページ目・請求書2: PDFでない'), '2026年 2ページ目・請求書2: PDFでない', '番号なしを維持');
+eq(L.maskOrderIds(null), '', '空入力');
+eq(L.maskOrderIds(L.maskOrderIds('111-1111111-1111111')), '***-*******-****1111', '二重適用');
+
+const pdf = new Uint8Array(2000); pdf.set([0x25, 0x50, 0x44, 0x46]);
+eq(L.looksLikePdf(pdf), true, 'PDF');
+eq(L.looksLikePdf(new Uint8Array(2000)), false, 'PDFでない');
+eq(L.looksLikePdf(new Uint8Array([0x25, 0x50, 0x44, 0x46])), false, '小さすぎ');
+
+log.unshift(`${n - fails}/${n} 合格`);
+document.getElementById('out').textContent = log.join('\n');
+document.title = fails ? 'NG' : 'OK';
+</script>

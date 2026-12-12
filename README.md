@@ -15,6 +15,8 @@ Amazon.co.jp で物販(せどり)をしている個人セラー向けの、無�
 | [原価CSV一括作成](cost-csv/) | ツールのアップロード用フォーマットCSVに、ASIN(SKU)と仕入れ価格を流し込んで一括変更用CSVを作成 |
 | [FBA返品の補填を受けるこつ](fba-reimbursement/) | 返品理由と実際の状態が食い違うときの補填申請の考え方と、申請前チェックリスト |
 | [返品・補填の文面ジェネレーター](return-reply/) | Amazonへの補填申請・追加質問、購入者への返品案内・検品結果などの下書き(7種)。返金額も自動計算 |
+| [返金の不足チェック](refund-gap/) | Amazonビジネスの返金CSVと注文履歴CSVから、返品したのに返金が全額より少ない品と額を一覧にする(開封品の半額返金の申請用) |
+| [Chrome拡張「Amazon 請求書まとめ保存」](chrome-extension/invoice-saver/) | 注文履歴から仕入れの請求書PDFをまとめて保存(個人・ビジネス両方、1注文に複数枚も全部) |
 | [Chrome拡張「せどりASINパネル」](chrome-extension/) | 商品ページにASINコピー、Keepa・Yahoo!・楽天検索リンク、簡易利益計算のパネルを表示 |
 
 ## 意見・要望
@@ -48,7 +50,8 @@ payment-report/         旧URL用の案内(jp-spapi-finance へ移動)
 cost-csv/               原価CSV一括作成
 fba-reimbursement/      FBA補填のガイド
 return-reply/           返品・補填の文面ジェネレーター
-chrome-extension/       Chrome拡張(extension/ がソース)
+refund-gap/             返金の不足チェック(計算は gap.js)
+chrome-extension/       Chrome拡張(extension/ がソース。invoice-saver/ は請求書まとめ保存)
 scripts/                拡張ZIPの作成スクリプト
 tests/                  ブラウザでの動作テスト(Playwright)
 ```
@@ -60,6 +63,11 @@ tests/                  ブラウザでの動作テスト(Playwright)
 ```sh
 # 拡張機能のZIPを作り直す
 ./scripts/build-extension-zip.sh
+./scripts/build-invoice-saver-zip.sh
+
+# 返金の不足チェックの計算テスト(macOS は追加のインストール不要。Node.js でも動く)
+osascript -l JavaScript tests/refund-gap.jxa.js
+# 請求書まとめ保存の lib.js のテストは tests/invoice-saver-lib.html をブラウザで開く
 
 # 動作テスト(Node.js と Playwright が必要)
 npm install

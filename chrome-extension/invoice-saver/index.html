@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrome拡張「Amazon 請求書まとめ保存」 | せどりブラウザツール</title>
+<link rel="stylesheet" href="../../common/style.css">
+</head>
+<body>
+<script src="../../common/nav.js" data-base="../../" data-current="chrome-extension"></script>
+<main>
+  <h1>Chrome拡張「Amazon 請求書まとめ保存」</h1>
+  <p class="lead">Amazon.co.jp で仕入れた注文の請求書(PDF)を、注文履歴からまとめて保存します。個人アカウントとAmazonビジネスの両方に対応し、1つの注文に請求書が何枚あっても全部取ります。確定申告やインボイスの保存に使えます。</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">できること</h2>
+    <ul>
+      <li>「この日以降の注文」の請求書PDFをまとめて保存(前回の続きの日付が最初から入ります)</li>
+      <li>請求書が取れなかった注文だけを、注文番号を貼って取り直し</li>
+      <li>ファイル名に注文日と注文番号が入るので、あとで探しやすい</li>
+      <li>保存先は「ダウンロード/amazon-invoice-inbox」。実行記録(run-*.json)も同じ場所に保存</li>
+    </ul>
+    <p class="note">注文履歴のページを読むだけで、注文の変更や購入は一切しません。データはどこにも送りません。画面の注文番号は下4桁以外を伏せて表示します。</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">インストール方法(3分)</h2>
+    <ol>
+      <li><a href="amazon-invoice-saver.zip">amazon-invoice-saver.zip</a> をダウンロードして、ダブルクリックで解凍します。</li>
+      <li>Chromeのアドレスバーに <code>chrome://extensions</code> と入力して開きます。</li>
+      <li>右上の「デベロッパーモード」をオンにします。</li>
+      <li>「パッケージ化されていない拡張機能を読み込む」を押し、解凍してできたフォルダを選びます。</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">使い方</h2>
+    <ol>
+      <li>Chromeで amazon.co.jp に、取りたいアカウント(個人またはビジネス)でログインしておきます。</li>
+      <li>拡張のボタンを押すと設定画面が開きます。アカウント(個人/ビジネス)と、取る範囲(この日以降の注文/取り直し)を選びます。</li>
+      <li>「保存を始める」を押します。Amazonのタブが前に出るので、終わるまでそのタブを前に出したままにしてください(裏に回すとChromeが待ち時間を延ばし、ほぼ止まります)。</li>
+      <li>設定画面に「終わりました」と出たら完了です。個人とビジネスは、ログインを切り替えて1回ずつ実行します。</li>
+    </ol>
+    <p class="muted">Amazonの画面の作りが変わると取れなくなることがあります。そのときは<a href="https://github.com/kobakouzi/jp-sedori-tools/issues/new?template=feedback.yml" target="_blank" rel="noopener">意見フォーム</a>から知らせてください(注文番号は貼らないでください)。</p>
+  </div>
+</main>
+</body>
+</html>

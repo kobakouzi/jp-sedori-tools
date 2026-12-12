@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Amazon 請求書まとめ保存</title>
+<style>
+ body{font-family:-apple-system,"Hiragino Sans",sans-serif;max-width:640px;margin:24px auto;line-height:1.6;color:#222}
+ fieldset{border:1px solid #ccc;border-radius:8px;margin:12px 0;padding:8px 16px}
+ legend{font-weight:bold}
+ textarea{width:100%;height:120px;font-family:monospace}
+ button{font-size:16px;padding:8px 20px;margin-right:8px}
+ #status{white-space:pre-wrap;background:#f6f6f6;border-radius:8px;padding:12px;margin-top:16px;min-height:3em}
+ .note{color:#666;font-size:13px}
+</style>
+</head>
+<body>
+<h2>Amazon 請求書まとめ保存</h2>
+<p class="note">先に Chrome で amazon.co.jp にログインしておいてください（個人とビジネスは切り替えてから1回ずつ）。保存先は「ダウンロード/amazon-invoice-inbox」です。</p>
+
+<fieldset><legend>1. どちらのアカウント？</legend>
+ <label><input type="radio" name="kind" value="personal" checked> 個人</label>
+ <label><input type="radio" name="kind" value="business"> ビジネス</label>
+</fieldset>
+
+<fieldset><legend>2. 何を取る？</legend>
+ <label><input type="radio" name="mode" value="since" checked> この日以降の注文</label>
+ <input type="date" id="since"> <span class="note" id="sinceNote"></span><br>
+ <label><input type="radio" name="mode" value="retry"> 取り直し（no_pdf_*.txt や注文番号）</label><br>
+ <input type="file" id="files" multiple accept=".txt">
+ <textarea id="retry" placeholder="例）20261128:250-1234567-1234567（1行に1件。注文番号だけでも可）"></textarea>
+</fieldset>
+
+<button id="start">保存を始める</button><button id="stop">止める</button>
+<div id="status">まだ動いていません</div>
+
+<script src="lib.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

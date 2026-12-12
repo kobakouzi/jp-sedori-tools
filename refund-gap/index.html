@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>返金の不足チェック | せどりブラウザツール</title>
+<link rel="stylesheet" href="../common/style.css">
+</head>
+<body>
+<script src="../common/nav.js" data-current="refund-gap"></script>
+<main>
+  <h1>返金の不足チェック(Amazonビジネスの仕入れ)</h1>
+  <p class="lead">Amazonビジネスで仕入れた品を返品したのに、返金が全額より少ない品を一覧にします。開封した品の返品は「半額から500円ほど引いた額」で返金されることがあり、残りはAmazonに申請すると戻ることがあります。申請する品と額を探すのに使ってください。</p>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. CSVを読み込む</h2>
+    <p class="muted" style="margin-top:0">Amazonビジネスの「レポート」から、同じ期間の<b>返金</b>のCSVと<b>注文履歴</b>のCSVをダウンロードして入れてください。返金のCSVだけでも動きますが、単価が分からないため不足は出ません。</p>
+    <div class="grid">
+      <div>
+        <label>返金のCSV(必須)</label>
+        <div class="drop" id="dropRefunds">ここにドラッグ&ドロップ、またはクリック</div>
+        <input type="file" id="fileRefunds" accept=".csv,.txt,.tsv" hidden>
+        <p id="infoRefunds" class="muted"></p>
+      </div>
+      <div>
+        <label>注文履歴のCSV</label>
+        <div class="drop" id="dropOrders">ここにドラッグ&ドロップ、またはクリック</div>
+        <input type="file" id="fileOrders" accept=".csv,.txt,.tsv" hidden>
+        <p id="infoOrders" class="muted"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="resultBox" style="display:none">
+    <h2 style="margin-top:0">2. 結果</h2>
+    <p id="summary"></p>
+    <div class="table-wrap"><table id="result"></table></div>
+    <p style="margin-top:12px"><button class="btn" id="save">結果をCSVで保存</button></p>
+  </div>
+  <p id="error" class="muted" style="color:#b00020"></p>
+
+  <div class="card">
+    <h2 style="margin-top:0">読み方と注意</h2>
+    <ul>
+      <li><b>不足</b>=税込単価×返品数−返金の額。<b>調整の額</b>は「アカウントの調整」で後から戻ったお金で、不足からは引いていません(申請済みの分の確認用)。</li>
+      <li><b>単価不明</b>:注文履歴に無い注文・単価が1つに決まらない品。合計に入れません。</li>
+      <li><b>要確認(返品数>購入数)</b>:同じ返金が2行ある・注文履歴の期間が足りない等。合計に入れません。</li>
+      <li>返金のCSVに載らない返金があります(カード明細にだけ出る返金など)。不足と出た品は、申請の前にAmazonの支払いの記録で確かめてください。</li>
+      <li>1個の返品の返金が2回に分かれると、足りているのに不足と出ることがあります。</li>
+    </ul>
+  </div>
+</main>
+<script src="../vendor/encoding.min.js"></script>
+<script src="../common/csv.js"></script>
+<script src="gap.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.SedoriCSV, G = window.RefundGap;
+  var data = { refunds: null, orders: null };
+  var last = null;
+  function $(id) { return document.getElementById(id); }
+  function fmt(v) { return v === null ? '—' : (typeof v === 'number' ? v.toLocaleString('ja-JP') : v); }
+
+  async function load(kind, file) {
+    $('error').textContent = '';
+    try {
+      var r = await C.readFileText(file);
+      data[kind] = G.toObjects(C.parse(r.text));
+      $(kind === 'refunds' ? 'infoRefunds' : 'infoOrders').textContent = file.name + '(' + data[kind].length + '行)';
+      run();
+    } catch (e) { data[kind] = null; $('error').textContent = file.name + ':' + e.message; }
+  }
+
+  function run() {
+    if (!data.refunds) return;
+    try {
+      last = G.compute(data.orders || [], data.refunds);
+    } catch (e) { $('resultBox').style.display = 'none'; $('error').textContent = e.message; return; }
+    var t = $('result'); t.innerHTML = '';
+    var head = document.createElement('tr');
+    G.COLUMNS.forEach(function (c) { var th = document.createElement('th'); th.textContent = c; head.appendChild(th); });
+    t.appendChild(head);
+    last.items.forEach(function (it) {
+      var tr = document.createElement('tr');
+      G.FIELDS.forEach(function (f) { var td = document.createElement('td'); td.textContent = fmt(it[f]); tr.appendChild(td); });
+      t.appendChild(tr);
+    });
+    $('summary').textContent = '不足の合計:' + last.total.toLocaleString('ja-JP') + '円 / 単価不明 ' + last.unknown + '件 / 要確認 ' + last.excess + '件' +
+      (data.orders ? '' : '(注文履歴のCSVを入れると不足が出ます)');
+    $('resultBox').style.display = last.items.length ? '' : 'none';
+    if (!last.items.length) $('error').textContent = '返金の行がありません。CSVと期間を確かめてください。';
+  }
+
+  C.bindDrop($('dropRefunds'), $('fileRefunds'), function (f) { load('refunds', f); });
+  C.bindDrop($('dropOrders'), $('fileOrders'), function (f) { load('orders', f); });
+  $('save').addEventListener('click', function () {
+    if (last) C.download('返金の不足.csv', C.stringify(G.table(last)), 'UTF8');
+  });
+})();
+</script>
+</body>
+</html>
