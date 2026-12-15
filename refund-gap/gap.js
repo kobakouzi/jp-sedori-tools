@@ -30,7 +30,7 @@
     return out;
   }
 
-  /** "7,425" "3212" "80298.0" -> 整数。読めない値はエラー。 */
+  /** "8,000" "3000" "75000.0" -> 整数。読めない値はエラー。 */
   function number(value) {
     var s = String(value == null ? '' : value).trim();
     if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.0+)?$/.test(s)) throw new Error('整数の金額・数量が必要です(' + JSON.stringify(s) + ')');
